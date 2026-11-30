@@ -74,21 +74,22 @@ def plot_scenario_radar(groups_data, out_path):
     angles += angles[:1]
     present = [g for g in GROUP_ORDER if g in groups_data]
 
-    fig, ax = plt.subplots(figsize=(7.2, 6.8), subplot_kw=dict(polar=True), dpi=300)
+    fig, ax = plt.subplots(figsize=(8.6, 7.6), subplot_kw=dict(polar=True), dpi=300)
     for g in present:
         by_cat = groups_data[g].get("by_category", {})
         vals = [pct(by_cat.get(c, {}).get("pass_rate", 0)) for c in cats]
         vals += vals[:1]
-        ax.plot(angles, vals, linewidth=2.2, label=GROUP_LABELS[g], color=COLORS[g])
+        ax.plot(angles, vals, linewidth=2.4, label=GROUP_LABELS[g], color=COLORS[g])
         ax.fill(angles, vals, color=COLORS[g], alpha=0.12)
 
     ax.set_xticks(angles[:-1])
-    ax.set_xticklabels(cat_labels, fontsize=10)
+    ax.set_xticklabels(cat_labels, fontsize=10.5)
+    ax.tick_params(axis="x", pad=22)
     ax.set_ylim(0, 105)
     ax.set_yticks([20, 40, 60, 80, 100])
-    ax.set_yticklabels(["20%", "40%", "60%", "80%", "100%"], fontsize=8)
-    ax.set_title("六大评测场景通过率雷达图（S1–S6）", fontsize=13, fontweight="bold", pad=22)
-    ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.15), ncol=2, frameon=False, fontsize=9)
+    ax.set_yticklabels(["20%", "40%", "60%", "80%", "100%"], fontsize=8.5)
+    ax.set_title("六大评测场景通过率雷达图（S1–S6）", fontsize=13.5, fontweight="bold", pad=28)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.16), ncol=2, frameon=False, fontsize=9.5)
     fig.tight_layout()
     fig.savefig(out_path, dpi=300)
     plt.close(fig)
@@ -101,22 +102,24 @@ def plot_cost_latency(groups_data, out_path):
     tcr = [pct(groups_data[g].get("task_completion_rate", 0)) for g in present]
     avg_ms = [groups_data[g].get("avg_latency_ms", 0) / 1000.0 for g in present]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.6), dpi=300)
-    bars1 = ax1.bar(labels, tokens_k, color=[COLORS[g] for g in present], width=0.5)
-    ax1.set_title("总 Token 消耗对比（千 Token）", fontsize=11, fontweight="bold")
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.9), dpi=300)
+    bars1 = ax1.bar(labels, tokens_k, color=[COLORS[g] for g in present], width=0.48)
+    ax1.set_title("总 Token 消耗对比（千 Token）", fontsize=11.5, fontweight="bold", pad=10)
     ax1.set_ylabel("千 Token (k)")
+    ax1.set_ylim(0, max(tokens_k) * 1.18 if tokens_k else 100)
     ax1.tick_params(axis="x", labelsize=8.5, rotation=10)
     ax1.grid(axis="y", linestyle="--", alpha=0.35)
     for b, v in zip(bars1, tokens_k):
-        ax1.text(b.get_x() + b.get_width() / 2, v, f"{v:.1f}k", ha="center", va="bottom", fontsize=9)
+        ax1.text(b.get_x() + b.get_width() / 2, v + max(tokens_k) * 0.02, f"{v:.1f}k", ha="center", va="bottom", fontsize=9)
 
-    bars2 = ax2.bar(labels, avg_ms, color=[COLORS[g] for g in present], width=0.5)
-    ax2.set_title("平均单题响应耗时（秒）与通过率", fontsize=11, fontweight="bold")
+    bars2 = ax2.bar(labels, avg_ms, color=[COLORS[g] for g in present], width=0.48)
+    ax2.set_title("平均单题响应耗时（秒）与通过率", fontsize=11.5, fontweight="bold", pad=10)
     ax2.set_ylabel("平均耗时 (s)")
+    ax2.set_ylim(0, max(avg_ms) * 1.24 if avg_ms else 10)
     ax2.tick_params(axis="x", labelsize=8.5, rotation=10)
     ax2.grid(axis="y", linestyle="--", alpha=0.35)
     for b, v, r in zip(bars2, avg_ms, tcr):
-        ax2.text(b.get_x() + b.get_width() / 2, v, f"{v:.2f}s\n(TCR {r:.1f}%)", ha="center", va="bottom", fontsize=8.5)
+        ax2.text(b.get_x() + b.get_width() / 2, v + max(avg_ms) * 0.02, f"{v:.2f}s\n(TCR {r:.1f}%)", ha="center", va="bottom", fontsize=8.5)
 
     fig.tight_layout()
     fig.savefig(out_path, dpi=300)
