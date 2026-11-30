@@ -438,11 +438,32 @@ export function gradeBenchmarkCase(caseDef, {group, session, beforeSnapshot, tra
   const inputTokens = rootTasks.reduce((s, t) => s + (t.budget?.input_tokens || 0), 0);
   const outputTokens = rootTasks.reduce((s, t) => s + (t.budget?.output_tokens || 0), 0);
 
+  const specialistTranscripts = tasks
+    .filter(t => t.parent_task_id && t.run_id !== 'prefill-run')
+    .map(t => ({
+      agent_id: t.agent_id,
+      agent_name: t.agent_name,
+      status: t.status,
+      instruction: t.instruction,
+      summary: t.result?.summary || null,
+      limitations: t.result?.limitations || [],
+    }));
+  const toolTranscript = traces.map(t => ({
+    agent_id: t.agent_id,
+    tool: t.tool,
+    status: t.result?.status || 'ok',
+    arguments: t.arguments,
+  }));
+
   return {
     case_id: caseDef.id,
     category: caseDef.category,
     name: caseDef.name,
     group,
+    prompts: caseDef.turns || [],
+    final_reply: reply || '',
+    specialist_transcripts: specialistTranscripts,
+    tool_transcript: toolTranscript,
     passed,
     checks,
     violations,
