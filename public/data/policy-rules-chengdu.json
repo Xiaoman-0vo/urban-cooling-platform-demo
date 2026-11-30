@@ -1,0 +1,204 @@
+{
+  "schema_version": "urbancool-policy-rules/1",
+  "city": "成都市",
+  "updated_at": "2026-11-30",
+  "disclaimer": "法规条款依据公开颁布的国家、四川省及成都市正式规范整理；试点空间校验范围仅用于软件红线碰撞与流程验证，正式施工与报批须以自然资源、文物、园林、消防及燃气主管部门实测红线为准。",
+  "categories": [
+    {
+      "id": "heritage_protection",
+      "name": "文物保护范围与建设控制地带",
+      "description": "区分文物保护单位保护范围（严禁无关建设工程）与建设控制地带（风貌与高度控制、附条件报批）。"
+    },
+    {
+      "id": "historic_district",
+      "name": "历史风貌与历史建筑",
+      "description": "历史文化街区核心保护范围、风貌协调区及历史建筑周边绿化与设施风貌控制。"
+    },
+    {
+      "id": "ancient_trees",
+      "name": "古树名木保护",
+      "description": "百年以上古树及名木保护范围内禁止挖根、硬化、堆土与擅自施工。"
+    },
+    {
+      "id": "fire_safety",
+      "name": "消防通道与消防设施",
+      "description": "消防车通道净宽与净高红线、消防登高操作场地及室外消火栓严禁占用或遮挡。"
+    },
+    {
+      "id": "gas_facility",
+      "name": "市政燃气设施安全保护",
+      "description": "地下燃气管线及调压设施安全保护范围内禁止深根乔木种植、机械开挖或占压。"
+    }
+  ],
+  "official_chengdu_heritage_reference": {
+    "note": "依据成都市人民政府批复的《成都历史文化名城保护规划（2019-2035）》及各批文物保护单位保护范围与建设控制地带通知，二环内主要官方历史文化街区与典型重点文保参考名录。",
+    "historic_districts_within_2nd_ring": [
+      { "name": "大慈寺历史文化街区", "district": "锦江区", "protection_tiers": ["核心保护范围", "建设控制地带"] },
+      { "name": "水井坊历史文化街区", "district": "锦江区", "protection_tiers": ["核心保护范围", "建设控制地带"] },
+      { "name": "少城历史文化街区", "district": "青羊区", "protection_tiers": ["核心保护范围", "建设控制地带"] },
+      { "name": "文殊院历史文化街区", "district": "青羊区", "protection_tiers": ["核心保护范围", "建设控制地带"] }
+    ],
+    "notable_heritage_near_pilot": [
+      { "name": "望江楼古建筑群（全国重点文物保护单位）", "district": "武侯区", "note": "位于示范网格 E4125_N33891 周边片区，实际保护范围四至须以成都市政府正式公布坐标红线核定。" }
+    ]
+  },
+  "clauses": [
+    {
+      "clause_id": "CD-HERITAGE-01",
+      "category": "heritage_protection",
+      "sub_zone": "protection_scope",
+      "title": "文物保护单位保护范围内禁止无关建设工程",
+      "source_document": "《中华人民共和国文物保护法》第十七条、《成都市文物保护管理条例》",
+      "severity": "prohibited",
+      "applicable_actions": ["ground_greening", "tree_planting", "excavation", "shade_structure", "permeable_paving"],
+      "rule_summary": "文物保护单位的保护范围内不得进行其他建设工程或者爆破、钻探、挖掘等作业；因特殊情况确需进行的，必须保证文物保护单位的安全并依法定程序报批。",
+      "required_procedures": ["严禁直接纳入常规增绿施工候选", "如确需实施须依法报请核定公布该文物保护单位的人民政府批准并在批准前征得上一级文物行政部门同意"],
+      "recommended_measures": ["优先将增绿选址完全避让至保护范围边界之外", "若仅需临时改善微气候，须在文物部门指导下评估可逆、无开挖方式"]
+    },
+    {
+      "clause_id": "CD-HERITAGE-02",
+      "category": "heritage_protection",
+      "sub_zone": "construction_control_zone",
+      "title": "文物保护单位建设控制地带内附条件风貌管控",
+      "source_document": "《中华人民共和国文物保护法》第十八条、《成都市文物保护管理条例》",
+      "severity": "conditional",
+      "applicable_actions": ["ground_greening", "tree_planting", "shade_structure", "permeable_paving"],
+      "rule_summary": "在文物保护单位的建设控制地带内进行建设工程，不得破坏文物保护单位的历史风貌；工程设计方案应当根据文物保护单位的级别，经相应的文物行政部门同意后，报城乡建设规划部门批准。",
+      "required_procedures": ["单列为附条件情景", "提交植物配置与遮阴构筑物风貌协调方案", "报请对应级别文物行政部门同意并办理规划许可"],
+      "recommended_measures": ["选用与历史风貌协调的乡土低矮灌草或通透树种", "避免设置破坏视线通廊的现代大型遮阳构筑物"]
+    },
+    {
+      "clause_id": "CD-HISTORIC-01",
+      "category": "historic_district",
+      "sub_zone": "core_protection",
+      "title": "历史文化街区核心保护范围风貌与开挖限制",
+      "source_document": "《历史文化名城名镇名村保护条例》第二十八条、《成都市历史建筑和历史文化街区保护条例》",
+      "severity": "prohibited",
+      "applicable_actions": ["excavation", "shade_structure"],
+      "rule_summary": "历史文化街区核心保护范围内不得进行新建、扩建活动（必要的基础设施和公共服务设施除外），严禁破坏传统街巷肌理与历史建筑本体。",
+      "required_procedures": ["禁止常规大型构筑物与深挖改造", "必要公共设施须经规划和文物/住建主管部门联合审查"],
+      "recommended_measures": ["改用不破拆原有铺装的可移动花箱或保留既有街巷格局的微更新方式"]
+    },
+    {
+      "clause_id": "CD-HISTORIC-02",
+      "category": "historic_district",
+      "sub_zone": "style_coordination",
+      "title": "历史风貌协调区增绿与材质协调要求",
+      "source_document": "《成都市历史建筑和历史文化街区保护条例》、《成都历史文化名城保护规划（2019-2035）》",
+      "severity": "conditional",
+      "applicable_actions": ["ground_greening", "tree_planting", "permeable_paving"],
+      "rule_summary": "历史建筑保护范围周边及风貌协调区内的绿化提升与铺装更新，应保持街区尺度、色彩、传统植物风貌协调，不得遮挡历史建筑主要立面。",
+      "required_procedures": ["核对历史建筑名录与视线通廊要求", "形成风貌协调说明随方案报审"],
+      "recommended_measures": ["优先采用乡土树种与素色透水铺装", "控制乔木距历史建筑外墙合理间距"]
+    },
+    {
+      "clause_id": "CD-TREE-01",
+      "category": "ancient_trees",
+      "sub_zone": "root_protection_zone",
+      "title": "古树名木保护范围内禁止挖根、硬化与擅自施工",
+      "source_document": "《古树名木保护条例》、《四川省古树名木保护条例》、《成都市古树名木保护管理规定》",
+      "severity": "prohibited",
+      "applicable_actions": ["excavation", "tree_planting", "shade_structure", "permeable_paving"],
+      "rule_summary": "建设项目选址、施工应当避开古树名木保护范围；严禁在保护范围内挖根、剥皮、硬化地面、堆土、铺设管线或新建构筑物。",
+      "required_procedures": ["严禁在古树名木保护范围内开挖树穴或设置构筑物", "确因国家/市政重点工程无法避让的，必须事先报告公园城市/林业园林主管部门并落实专项保护方案"],
+      "recommended_measures": ["保持树冠垂直投影外缘保护区为原状透气覆土", "将新增乔木移至保护范围外围"]
+    },
+    {
+      "clause_id": "CD-TREE-02",
+      "category": "ancient_trees",
+      "sub_zone": "canopy_buffer",
+      "title": "古树名木周边浅表绿化附条件养护要求",
+      "source_document": "《成都市古树名木保护管理规定》",
+      "severity": "conditional",
+      "applicable_actions": ["ground_greening"],
+      "rule_summary": "在古树名木保护范围外围紧邻区域开展低扰动地被补植，须确保不影响古树通风、采光与根系呼吸。",
+      "required_procedures": ["向园林绿化主管部门报备并采取人工浅表作业保护措施"],
+      "recommended_measures": ["仅布置浅根耐阴地被，严禁机械碾压与大面积换土"]
+    },
+    {
+      "clause_id": "CD-FIRE-01",
+      "category": "fire_safety",
+      "sub_zone": "fire_lane",
+      "title": "严禁占用、堵塞消防车通道与消防登高操作场地",
+      "source_document": "《中华人民共和国消防法》第二十八条、《四川省消防条例》、《建筑防火通用规范》GB 55037",
+      "severity": "prohibited",
+      "applicable_actions": ["ground_greening", "tree_planting", "shade_structure"],
+      "rule_summary": "任何单位、个人不得占用、堵塞、封闭疏散通道、安全出口、消防车通道；消防车通道净宽度和净空高度均不应小于 4.0 米，消防救援登高场地内不得种植影响登高车展开的乔木或设置障碍物。",
+      "required_procedures": ["禁止在消防车通道及登高场地红线内种植乔木或设置固定花池/遮阳设施", "方案必须自动避让消防红线"],
+      "recommended_measures": ["保持消防通道硬质净宽≥4m 畅通，仅可在通道红线外侧边缘增植高分枝行道树（保证净空≥4m）"]
+    },
+    {
+      "clause_id": "CD-FIRE-02",
+      "category": "fire_safety",
+      "sub_zone": "hydrant_buffer",
+      "title": "室外消火栓及消防取水设施保护间距",
+      "source_document": "《中华人民共和国消防法》第二十八条、《消防给水及消火栓系统技术规范》GB 50974",
+      "severity": "prohibited",
+      "applicable_actions": ["tree_planting", "shade_structure"],
+      "rule_summary": "不得埋压、圈占、遮挡消火栓或者占用防火间距，消火栓周边应保持清晰可见及操作空间。",
+      "required_procedures": ["避让消火栓及周边操作半径"],
+      "recommended_measures": ["改设低矮草坪或硬质检修通道，严禁乔灌木遮挡消火栓"]
+    },
+    {
+      "clause_id": "CD-GAS-01",
+      "category": "gas_facility",
+      "sub_zone": "pipeline_protection_core",
+      "title": "地下燃气管线安全保护范围内禁止深根乔木与擅自开挖",
+      "source_document": "《城镇燃气管理条例》第三十三条、《成都市燃气管理条例》、《燃气工程项目规范》GB 55009",
+      "severity": "prohibited",
+      "applicable_actions": ["tree_planting", "excavation", "shade_structure"],
+      "rule_summary": "在燃气设施保护范围内，禁止建造占压地下燃气管线的建筑物、构筑物，禁止擅自进行挖掘、打桩或种植根系可能破坏管道防腐层与管体的深根乔木。",
+      "required_procedures": ["禁止在地下燃气管线核心保护带内种植深根乔木或深挖基坑", "确需邻近施工须提前通知燃气经营企业并共同制定安全保护方案"],
+      "recommended_measures": ["改植浅根草坪/低矮灌木，或采用不入地浅表绿化替代"]
+    },
+    {
+      "clause_id": "CD-GAS-02",
+      "category": "gas_facility",
+      "sub_zone": "pipeline_control_zone",
+      "title": "燃气设施安全控制范围附条件低扰动施工",
+      "source_document": "《城镇燃气管理条例》第三十七条、《成都市燃气管理条例》",
+      "severity": "conditional",
+      "applicable_actions": ["ground_greening", "permeable_paving"],
+      "rule_summary": "在燃气设施安全控制范围内开展浅表绿化或透水铺装更换，须在查明地下管线位置并与燃气企业确认安全保护方案后方可实施。",
+      "required_procedures": ["先完成地下管线物探核查", "与燃气经营单位会签安全保护方案后按浅表工艺施工"],
+      "recommended_measures": ["限制开挖深度，采用浅根系地被与透水铺装"]
+    }
+  ],
+  "pilot_validation_zones": {
+    "site_id": "E4125_N33891",
+    "measurement_crs": "EPSG:32648",
+    "status": "pilot_validation_fixture_not_official_survey",
+    "note": "以下边界用于检验 E4125_N33891 试点内禁止冲突拦截、附条件单列与边界缺失待核查逻辑；真实项目须导入主管部门正式红线矢量。",
+    "verified_categories": ["fire_safety", "gas_facility", "heritage_protection"],
+    "missing_boundary_categories": ["ancient_trees", "historic_district"],
+    "zones": [
+      {
+        "zone_id": "PILOT-FIRE-LANE-NORTH",
+        "name": "北侧消防车通道模拟红线（试点校验）",
+        "category": "fire_safety",
+        "clause_id": "CD-FIRE-01",
+        "severity": "prohibited",
+        "bounds_utm": [412541, 3389137, 412550, 3389140],
+        "source_status": "pilot_validation_fixture"
+      },
+      {
+        "zone_id": "PILOT-GAS-CORRIDOR-EAST",
+        "name": "东侧地下燃气控制带（试点校验）",
+        "category": "gas_facility",
+        "clause_id": "CD-GAS-02",
+        "severity": "conditional",
+        "bounds_utm": [412548, 3389123, 412550, 3389137],
+        "source_status": "pilot_validation_fixture"
+      },
+      {
+        "zone_id": "PILOT-HERITAGE-CCZ-SOUTH",
+        "name": "南侧文物建设控制地带示意区（试点校验）",
+        "category": "heritage_protection",
+        "clause_id": "CD-HERITAGE-02",
+        "severity": "conditional",
+        "bounds_utm": [412541, 3389123, 412545, 3389126],
+        "source_status": "pilot_validation_fixture"
+      }
+    ]
+  }
+}

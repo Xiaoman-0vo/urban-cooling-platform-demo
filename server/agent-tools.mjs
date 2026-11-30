@@ -11,6 +11,7 @@ import {goalValueMentioned,predictionRequested,pilotPredictionRequested} from '.
 import {loadPlanningPilot,pilotOptions} from './planning-pilot.mjs';
 import {candidateDecisionMarkdown} from '../src/candidate-decision.js';
 import {candidateEvaluationId} from '../src/candidate-evaluation-state.js';
+import {loadPolicyCatalog} from './policy-control.mjs';
 
 export class AgentError extends Error {
   constructor(code, message, status = 400) { super(message); this.code = code; this.status = status; }
@@ -31,7 +32,8 @@ export async function loadProjectCatalog(root) {
   const [scene, nodes] = await Promise.all([read('scene.json'), read('macro_nodes.geojson')]);
   const byId = new Map(nodes.data.features.map(feature => [feature.properties.grid_id, feature]));
   const pilot=await loadPlanningPilot(root,scene.data);
-  return {scene: scene.data, nodes: byId, pilot, baseline: {scene_sha256: scene.sha256, grid_sha256: nodes.sha256,
+  const policy=await loadPolicyCatalog(root);
+  return {root, scene: scene.data, nodes: byId, pilot, policy, baseline: {scene_sha256: scene.sha256, grid_sha256: nodes.sha256,
     case_id: scene.data.case_id, scenario_id: scene.data.scenario_id, source: 'public/data/scene.json'}};
 }
 
@@ -60,9 +62,10 @@ export function newSession(context, catalog) {
 
 export function capabilities(pilot=null) {
   return {project_query: true, goal_drafts: true, assumption_based_scenarios: true, report_export: true,multi_agent:true,
+    multi_agent_1plus6: true, policy_control: true, spatial_equity: true,
     temperature_prediction: false, spatial_intervention_compiler: false, construction_feasibility: false,
     ...(pilot?{mapped_discussion_pilot:true,bounded_spatial_search:Boolean(pilot.temperature_area)}:{}),
-    note: pilot?'试点支持候选范围落图与面积费用核查。工作台另提供指定覆盖假设的温度试算入口。':'支持真实资料查询与配置目标草案；草案面积和费用依赖用户声明，未落实到地块，未计算温度。'};
+    note: pilot?'试点支持候选范围落图、政策红线核查、空间公平分析与面积费用核查。工作台另提供指定覆盖假设的温度试算入口。':'支持真实资料查询、政策条款检索、空间公平分析与配置目标草案；草案面积和费用依赖用户声明，未落实到地块，未计算温度。'};
 }
 
 function objectArguments(args, allowed, required = []) {
@@ -216,6 +219,14 @@ function makeReport(session, catalog) {
   if(session.pilot)lines.push(...priorityMarkdown(session));
   if(session.pilot)lines.push(...pilotSearchMarkdown(session));
   if(session.pilot)lines.push(...candidateDecisionMarkdown(session));
+  if(session.latest_policy_check)lines.push('', '## 政策与空间管控核查摘要',
+    `- 状态：${session.latest_policy_check.status}；改造动作：${session.latest_policy_check.action_type}；目标版本 v${session.latest_policy_check.goal_version}`,
+    `- 禁止性冲突：${session.latest_policy_check.prohibited_count} 项；附条件管控：${session.latest_policy_check.conditional_count} 项；边界缺失待核查类别：${session.latest_policy_check.pending_category_count} 类`,
+    ...session.latest_policy_check.evaluations.map(e=>`- ${e.label}：${e.compliance_status}${e.prohibited_clauses.length?`（禁止条款：${e.prohibited_clauses.join('、')}）`:''}${e.conditional_clauses.length?`（附条件条款：${e.conditional_clauses.join('、')}）`:''}`));
+  if(session.latest_equity_analysis)lines.push('', '## 空间公平性与可达性分析摘要',
+    `- 状态：${session.latest_equity_analysis.status}；目标版本 v${session.latest_equity_analysis.goal_version}；优先区版本 v${session.latest_equity_analysis.priority_version}`,
+    ...session.latest_equity_analysis.trade_offs.map(t=>`- ${t}`),
+    '- 空间公平与人口加权公平分开表述；缺失逐格人口与出入口数据时不虚构受益人数。');
   const report = {id, goal_version:session.goal.version, ...temperatureReportScope(session.pilot_temperature_scenarios,currentPilotProtection(session).version,currentPilotPriority(session).version,session.pilot_searches?.at(-1)?.id??null),
     ...(candidateEvaluationId(session)?{candidate_evaluation_id:candidateEvaluationId(session)}:{}),
     created_at:new Date().toISOString(), markdown:lines.join('\n')};

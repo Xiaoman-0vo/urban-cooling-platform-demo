@@ -17,10 +17,20 @@ export const TOOL_NAMES={
   evaluate_pilot_temperature_scenario:'计算地表温度情景',
   get_chengdu_heat_perception:'读取成都微博热感知快照',
   get_chengdu_xhs_heat_perception:'读取成都小红书热感知快照',
+  match_heat_perception_places:'热感知地点语义匹配',
+  diagnose_spatial_hotspots:'空间高热低绿现状诊断',
+  inspect_cooling_evaluation:'审阅温度评价与适用性',
+  analyze_spatial_equity:'分析空间公平与投入分配',
+  assess_cooling_accessibility:'评估冷资源可达性支撑',
+  query_policy_clauses:'检索成都管控法规条款',
+  check_policy_compliance:'空间红线碰撞核查',
   export_planning_report:'生成规划讨论记录',
-  delegate_data_audit:'委派资料核查',
-  delegate_plan_exploration:'委派方案探索',
-  delegate_prediction_evaluation:'委派预测评估',
+  delegate_data_audit:'委派空间诊断Agent',
+  delegate_plan_exploration:'委派方案设计Agent',
+  delegate_prediction_evaluation:'委派降温分析Agent',
+  delegate_equity_accessibility:'委派公平性与可达性Agent',
+  delegate_policy_control:'委派政策与空间管控Agent',
+  delegate_heat_perception:'委派公众热感知Agent',
 };
 
 export function executionLabel(task) {

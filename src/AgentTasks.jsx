@@ -3,10 +3,13 @@ import {CheckCircle, Clock, WarningCircle} from '@phosphor-icons/react';
 import {activeStep,executionLabel} from './agent-labels.js';
 
 const FALLBACK_ROLES=[
-  {id:'coordinator',name:'主 Agent',purpose:'登记目标、委派与汇总'},
-  {id:'data_audit',name:'资料核查 Agent',purpose:'检查来源、资料与缺项'},
-  {id:'plan_exploration',name:'方案探索 Agent',purpose:'生成当前版本配置草案'},
-  {id:'prediction_evaluation',name:'预测评估 Agent',purpose:'比较草案、检查预测接入'},
+  {id:'coordinator',name:'总 Agent · 规划协作助手',purpose:'澄清目标、维护版本、调度6个专业Agent并综合取舍'},
+  {id:'data_audit',name:'空间诊断 Agent',purpose:'核对数据覆盖、高热低绿现状与缺项'},
+  {id:'plan_exploration',name:'方案设计 Agent',purpose:'生成空间候选或投入配置草案'},
+  {id:'prediction_evaluation',name:'降温分析 Agent',purpose:'审阅温度评价与预测接入条件'},
+  {id:'equity_accessibility',name:'公平性与可达性 Agent',purpose:'分析资源负担、优先覆盖与冷资源可达性'},
+  {id:'policy_control',name:'政策与空间管控 Agent',purpose:'核查五类红线约束、拦截禁止冲突并给出避让建议'},
+  {id:'heat_perception',name:'公众热感知 Agent',purpose:'整理公开热感知线索并执行三级地点语义匹配'},
 ];
 const STATUS={running:'执行中',completed:'已完成',completed_with_limits:'汇总完成 · 有未完成项',needs_inputs:'需要补充输入',no_data:'暂无数据',blocked:'条件未满足',failed:'执行失败',cancelled:'已停止',interrupted:'服务中断'};
 
