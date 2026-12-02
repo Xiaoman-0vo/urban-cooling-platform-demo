@@ -130,6 +130,7 @@ export function pilotTemperatureReport(scenarios) {
         `- 用户保留范围版本 ${scenario.protection_version??'历史未登记'}；${scenario.protected_areas?.length?scenario.protected_areas.map(a=>`${a.label}（${a.id}）`).join('、'):'本版未设置用户保留区，不表示已完成现场保护条件核查'}。`,
         `- 数值约束：${constraintCheck.label}；${constraintCheck.checks.map(c=>c.detail).join('；')}。现场及可施工性仍待核。`,
         ...(scenario.change?[`- 修改类型 ${scenario.change.type}；来源情景 ${scenario.change.source_scenario_id||'地图新建'}；前一情景 ${scenario.change.previous_scenario_id||'无'}。恢复范围使用当前目标重新核价，不沿用旧预测。`]:['- 该历史版本未记录修改来源。']),
+        ...(scenario.change?.policy ? [`- 采用时政策核查：${scenario.change.policy.action_label}，规则 SHA-256 ${scenario.change.policy.policy_sha256}。附条件措施：${scenario.change.policy.conditional_items.map(c=>c.required_procedures.join('、')).join('；')||'无'}。待核边界：${scenario.change.policy.pending_categories.map(c=>c.name).join('、')||'无'}。`] : []),
         `- ${assumption}`,
         `- 试算范围来源 ${area_source} · SHA-256 ${area_sha256}`,
         ...Object.entries(raster_sha256).map(([path,sha])=>`- 源栅格 ${path} · SHA-256 ${sha}`),

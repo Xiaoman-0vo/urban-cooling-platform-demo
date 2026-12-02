@@ -22,7 +22,8 @@ export function localPlanningAction(action) {
     return {type,text:`按当前预算、保留区和优先区域生成空间候选，最低改造面积 ${action.minimum_area_m2}㎡；不运行温度预测。`,args};
   }
   if(action?.type==='adopt_spatial_candidate'){
-    if(Object.keys(action).some(k=>!['type','search_id','candidate_id','expected_current_scenario_id'].includes(k))||
+    if(Object.keys(action).some(k=>!['type','search_id','candidate_id','expected_current_scenario_id','action_type'].includes(k))||
+      (Object.hasOwn(action,'action_type')&&typeof action.action_type!=='string')||
       ![action.search_id,action.candidate_id].every(v=>typeof v==='string'&&v.length>0&&v.length<=64)||
       !(action.expected_current_scenario_id===null||typeof action.expected_current_scenario_id==='string'&&action.expected_current_scenario_id.length<=64))
       throw new AgentError('invalid_planning_action','请从已生成候选中选择要采用的范围。');

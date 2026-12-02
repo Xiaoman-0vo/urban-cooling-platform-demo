@@ -16,13 +16,13 @@ function result(query,delta=-0.058){return {...query,status:'scenario_estimated'
   model_version:'test-fixture',observed_utc:'2022-09-28T03:00:00Z',reference_grid_count:1558,
   observed_lst_c:33,baseline_lst_c:32.970,scenario_lst_c:Number((32.970-delta).toFixed(3)),predicted_delta_lst_c:delta,
   compiled_features:{order:['cover','height'],baseline_center:[.1,0],scenario_center:[.2,0],neighbor_mean:[.1,0]}};}
-async function fixture(){
+async function fixture(minimumArea=102){
   const session=newSession(context,catalog),calls=[];
   const estimator={evaluatePilot:async query=>{calls.push(structuredClone(query));return result(query);}};
   const run=planningAction=>runAgentTurn({session,context,catalog,planningAction,historicalTemperature:estimator,
     client:{localPlanning:true,chat:()=>{throw Error('manual actions must not invoke an LLM');}}});
   await run({type:'set_conditions',fields:{budget_rmb:40000,unit_cost_rmb_per_m2:300}});
-  await run({type:'generate_spatial_candidates',minimum_area_m2:102,expected_area_sha256:catalog.pilot.temperature_area.sha256});
+  await run({type:'generate_spatial_candidates',minimum_area_m2:minimumArea,expected_area_sha256:catalog.pilot.temperature_area.sha256});
   return {session,calls,run,estimator,batch:session.pilot_searches.at(-1),area:catalog.pilot.temperature_area};
 }
 
@@ -50,7 +50,7 @@ test('manual batch evaluates before adoption, freezes inputs, records each real 
 });
 
 test('adoption carries the checked result and original provenance without another model invocation',async()=>{
-  const {session,calls,run,batch}=await fixture();await run({type:'evaluate_spatial_candidates',search_id:batch.id});
+  const {session,calls,run,batch}=await fixture(40);await run({type:'evaluate_spatial_candidates',search_id:batch.id});
   await run({type:'adopt_spatial_candidate',search_id:batch.id,candidate_id:batch.candidates[0].id,expected_current_scenario_id:null});
   const scenario=session.pilot_temperature_scenarios.at(-1),evaluation=batch.evaluations.at(-1);
   assert.deepEqual(scenario.result,evaluation.results[0].result);

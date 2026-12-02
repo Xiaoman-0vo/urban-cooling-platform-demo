@@ -1,4 +1,5 @@
 import {AgentError} from './agent-tools.mjs';
+import {decisionScope} from './decision-evidence.mjs';
 import {currentPilotProtection} from '../src/protected-areas.js';
 import {currentPilotPriority, priorityCoverage, priorityComparison} from '../src/priority-areas.js';
 
@@ -225,7 +226,11 @@ export function analyzeSpatialEquity(session, catalog, args = {}) {
     note: '空间负担、候选覆盖率与优先区获益均采用各自明确分母；树冠增加与地面增绿口径不混加，未运行人口到访或人体热舒适联算。',
   };
 
+  const targetIds = candidateRows.map(c => c.id);
   session.latest_equity_analysis = {
+    scope: decisionScope(session,targetIds),
+    target_ids: targetIds,
+    source_search_id: args.search_id ?? (candidates.some(c => c.kind === 'spatial_search_candidate') ? session.pilot_searches.at(-1).id : null),
     analyzed_at: new Date().toISOString(),
     goal_version: session.goal?.version ?? 0,
     priority_version: priority.version,
@@ -234,6 +239,7 @@ export function analyzeSpatialEquity(session, catalog, args = {}) {
     trade_offs: tradeOffs,
     candidate_distribution: candidateRows,
   };
+  session.decision_evidence_revision = (session.decision_evidence_revision ?? 0) + 1;
   return result;
 }
 

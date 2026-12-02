@@ -72,7 +72,8 @@ export function completeTask(session,task,summary,summarySource='language_model'
 }
 
 export function failTask(session,task,error,{cancelled=false}={}) {
-  task.status=cancelled?'cancelled':'failed';task.finished_at=now();task.output_scope=taskScope(session);
+  task.status=cancelled?'cancelled':error.code==='policy_conflict_blocked'?'blocked':'failed';
+  task.finished_at=now();task.output_scope=taskScope(session);
   task.result={status:task.status,task_id:task.id,agent_id:task.agent_id,
     error:{code:error.code || 'task_failed',message:error.message || '子任务未完成。'},
     evidence_trace_ids:[...task.trace_ids],summary:'任务未完成；已执行的工具和产物保留。',summary_source:'system'};

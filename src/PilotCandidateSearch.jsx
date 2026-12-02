@@ -8,6 +8,7 @@ const fmt=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:2});
 export default function PilotCandidateSearch({session,area,busy,temperatureConfigured,onGenerate,onAdopt,onPreview,onEvaluate,onEvaluateCandidates,onReport,onEvidence}) {
   const batch=session?.pilot_searches?.at(-1),goal=session?.goal;
   const [minimum,setMinimum]=useState(null);
+  const [policyAction,setPolicyAction]=useState('');
   const value=minimum??(batch?String(batch.scope.minimum_area_m2):'');
   const ready=Number.isFinite(goal?.budget_rmb)&&goal.budget_rmb>=0&&Number.isFinite(goal?.unit_cost_rmb_per_m2)&&goal.unit_cost_rmb_per_m2>0;
   const target=Number(value),valid=value.trim()!==''&&Number.isSafeInteger(target)&&target>=1&&target<=1e6;
@@ -16,7 +17,8 @@ export default function PilotCandidateSearch({session,area,busy,temperatureConfi
     label:`候选 ${index+1} · ${candidate.strategies.map(s=>SEARCH_STRATEGIES[s]).join(' / ')}`,
     area_m2:candidate.area_m2,cost_rmb:candidate.cost_rmb});}
   async function adopt(candidate,index){
-    if(await onAdopt({search_id:batch.id,candidate_id:candidate.id,expected_current_scenario_id:current?.id??null}))view(candidate,index);
+    if(await onAdopt({search_id:batch.id,candidate_id:candidate.id,expected_current_scenario_id:current?.id??null,
+      ...(policyAction?{action_type:policyAction}:{})}))view(candidate,index);
   }
   return <section className="agent-spatial-search" aria-label="按约束生成空间候选">
     <header className="planning-section-heading"><div><small>01 / 生成候选</small><h4>在你的条件内，找不同取舍</h4></div><span className="planning-area-badge">登记区 {area.area_m2??((area.bounds_utm[2]-area.bounds_utm[0])*(area.bounds_utm[3]-area.bounds_utm[1]))}㎡</span></header>
@@ -28,13 +30,19 @@ export default function PilotCandidateSearch({session,area,busy,temperatureConfi
     </form>
     <p className="agent-caption">生成仅检查空间与费用；温度由你在下一步手动运行。</p>
     {batch&&<>
+      {fresh && batch.candidates.length>0 && <label>采用前核查的改造动作 <select value={policyAction} onChange={e=>setPolicyAction(e.target.value)} disabled={busy}>
+        <option value="">沿用关联核查，默认地面增绿</option><option value="ground_greening">地面增绿</option>
+        <option value="tree_planting">乔木种植</option><option value="excavation">开挖换土</option>
+        <option value="shade_structure">遮阴构筑物</option><option value="permeable_paving">透水铺装</option>
+      </select></label>}
       <div className="planning-search-receipt"><strong>{batch.candidates.length} 个代表候选</strong><span>{fmt.format(batch.feasible_count)} 个范围满足登记条件</span><details><summary>搜索范围与限制</summary><p>检查 {fmt.format(batch.scanned_count)} 个整数米单矩形；本轮最低 {batch.scope.minimum_area_m2}㎡。代表候选尚未按降温、现场可施工性或公平性排名。</p>{batch.notes.map(note=><p key={note}>{note}</p>)}</details></div>
       {!fresh&&<p className="agent-target-gap" role="status">条件已变化，以下候选仅供回看。请重新生成后再评价或采用。</p>}
       {!batch.candidates.length&&<div className="decision-verdict" data-state="partial" role="status"><div><strong>本轮条件下没有可行候选</strong>{batch.notes.map(note=><p key={note}>{note}</p>)}</div></div>}
       <CandidateDecision decision={candidateDecision(session,area)} busy={busy} configured={temperatureConfigured} onEvaluate={onEvaluateCandidates} onReport={onReport} onEvidence={onEvidence}/>
       {batch.candidates.length>0&&<><header className="planning-section-heading planning-choice-heading"><div><small>03 / 选择待复核方案</small><h4>查看位置，再决定保存哪一个</h4></div></header><div className="planning-candidate-grid">
       {batch.candidates.map((c,index)=>{
-        const adopted=current?.change?.search_id===batch.id&&current.change.candidate_id===c.id;
+        const adopted=current?.change?.search_id===batch.id&&current.change.candidate_id===c.id&&
+          current.change.policy?.action_type===(policyAction||session.candidate_policy_actions?.actions[c.id]||'ground_greening');
         const quality=candidateQuality(c,batch,session,area);
         return <article className="agent-search-candidate" key={c.id} data-adopted={adopted}>
           <header><span className="candidate-number">0{index+1}</span><div><h6>{c.strategies.map(s=>SEARCH_STRATEGIES[s]).join(' / ')}</h6><span>{adopted?'已保存为当前方案':'空间与费用候选'}</span></div></header>

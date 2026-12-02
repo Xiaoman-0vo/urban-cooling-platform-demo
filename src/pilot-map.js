@@ -43,6 +43,9 @@ export function temperatureReportScope(scenarios=[],protectionVersion=0,priority
 
 export function planningReportIsStale(report,session) {
   const {temperature_scenario_id,temperature_run_id}=temperatureReportScope(session.pilot_temperature_scenarios);
+  if ((report.decision_evidence_revision??0)!==(session.decision_evidence_revision??0)) return true;
+  if (session.policy_sha256 && report.policy_sha256 && session.policy_sha256!==report.policy_sha256) return true;
+  if (report.decision_evidence_revision==null && /## (政策与空间管控核查摘要|空间公平性与可达性分析摘要)/.test(report.markdown||'')) return true;
   return report.goal_version!==session.goal.version||(report.protection_version??0)!==currentPilotProtection(session).version||
     (report.priority_version??0)!==currentPilotPriority(session).version||
     (report.spatial_search_id??null)!==(session.pilot_searches?.at(-1)?.id??null)||

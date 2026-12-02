@@ -130,7 +130,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
       if(user&&request.method==='GET'&&path==='/sessions'){
         const scope=sanitizeContext(Object.fromEntries(url.searchParams),catalog);
         const latest=await requestStore.latest(scope);
-        return json(response,200,{session:latest?publicSession(latest):null});
+        return json(response,200,{session:latest?publicSession(latest,catalog):null});
       }
       if (request.method==='GET' && url.pathname==='/api/agent/health') {
         const activeClient=user?accounts.clientFor(user):client;
@@ -150,7 +150,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
       }
       const match=url.pathname.match(/^\/api\/agent\/sessions\/([^/]+)(?:\/(evidence|cancel))?$/);
       if (match && request.method==='GET' && !match[2])
-        return json(response,200,{session:publicSession(await requestStore.get(match[1]))});
+        return json(response,200,{session:publicSession(await requestStore.get(match[1]),catalog)});
       if (match?.[2]==='evidence' && request.method==='GET') {
         const saved=await requestStore.get(match[1]);
         const runId=url.searchParams.get('run_id');
@@ -172,7 +172,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
       const body=await requestBody(request);
       if (url.pathname==='/api/agent/sessions') {
         session=newSession(body.context,catalog); await requestStore.save(session);
-        return json(response,201,{session:publicSession(session)});
+        return json(response,201,{session:publicSession(session,catalog)});
       }
       session=await requestStore.get(body.session_id);
       if (requestStore.busy.has(session.id)) throw new AgentError('session_busy','上一轮任务尚未结束，请稍后再发。',409);
@@ -197,7 +197,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
       }
     } catch(error) {
       const safe=error instanceof AgentError?error:new AgentError('internal_error','任务未完成，已保留当前会话；请重试或查看服务状态。',500);
-      return json(response,safe.status,{error:{code:safe.code,message:safe.message},...(session?{session:publicSession(session)}:{})});
+      return json(response,safe.status,{error:{code:safe.code,message:safe.message},...(session?{session:publicSession(session,catalog)}:{})});
     }
   });
   return server;

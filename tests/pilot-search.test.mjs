@@ -10,6 +10,8 @@ import JSZip from 'jszip';
 import {loadProjectCatalog,newSession,publicSession} from '../server/agent-tools.mjs';
 import {generatePilotCandidates,adoptPilotCandidate} from '../server/pilot-search.mjs';
 import {runAgentTurn} from '../server/project-agent.mjs';
+import {checkPolicyCompliance} from '../server/policy-control.mjs';
+import {analyzeSpatialEquity} from '../server/equity-accessibility.mjs';
 import {pilotSearchIsCurrent} from '../src/pilot-search-state.js';
 import {planningReportIsStale} from '../src/pilot-map.js';
 import {createPlanningProgressArchive} from '../src/planning-workflow.js';
@@ -24,6 +26,51 @@ function fixture(){
   const search=minimum=>run({type:'generate_spatial_candidates',minimum_area_m2:minimum,expected_area_sha256:catalog.pilot.temperature_area.sha256});
   return {session,run,search};
 }
+
+test('adoption independently rechecks policy, retains the blocked candidate and creates no scenario',async()=>{
+  const {session,run,search}=fixture();
+  await run({type:'set_conditions',fields:{budget_rmb:50000,unit_cost_rmb_per_m2:300}});
+  await search(153);
+  const batch=session.pilot_searches.at(-1),candidate=batch.candidates[0];
+  const action={type:'adopt_spatial_candidate',search_id:batch.id,candidate_id:candidate.id,expected_current_scenario_id:null};
+  await assert.rejects(run(action),{code:'policy_conflict_blocked',status:409});
+  const reviewed=checkPolicyCompliance(session,catalog,{candidate_id:candidate.id,action_type:'tree_planting'});
+  assert.equal(reviewed.status,'policy_conflict_blocked');
+  await assert.rejects(run(action),{code:'policy_conflict_blocked'});
+  assert.equal(session.latest_policy_check.action_type,'tree_planting');
+  assert.equal(session.pilot_temperature_scenarios?.length??0,0);
+  assert.equal(session.pilot_searches.at(-1).candidates[0].id,candidate.id);
+  assert.equal(session.traces.at(-1).result.policy_sha256,catalog.policy.sha256);
+  assert.equal(session.tasks.at(-1).status,'blocked');
+});
+
+test('reports separate stale and legacy reviews, even when the goal version stays the same',async()=>{
+  const {session,run,search}=fixture();
+  await run({type:'set_conditions',fields:{budget_rmb:50000,unit_cost_rmb_per_m2:300}});
+  await search(40);
+  const report=async()=>{await run({type:'export',fields:{}});return session.reports.at(-1);};
+  const review=()=>{checkPolicyCompliance(session,catalog);analyzeSpatialEquity(session,catalog);};
+  review();
+  const first=await report();
+  assert.doesNotMatch(first.markdown,/历史核查记录/);
+  review();
+  assert.equal(planningReportIsStale(first,publicSession(session,catalog)),true);
+  await search(50);
+  const changed=await report();
+  const [current,history]=changed.markdown.split('## 历史核查记录');
+  assert.match(current,/待重新核查/);assert.match(current,/待重新分析/);
+  assert.doesNotMatch(current,/policy_conflict_blocked/);assert.match(history,/政策核查/);
+  review();
+  assert.doesNotMatch((await report()).markdown,/历史核查记录/);
+  await run({type:'set_conditions',fields:{budget_rmb:10000}});
+  assert.match((await report()).markdown,/历史核查记录/);
+  await search(20);
+  review();
+  assert.doesNotMatch((await report()).markdown,/历史核查记录/);
+  delete session.latest_policy_check.scope;
+  delete session.latest_equity_analysis.scope;
+  assert.match((await report()).markdown,/仅供版本对照/);
+});
 
 test('finite search selects distinct cost, area and priority optima verified by unit-cell occupancy',()=>{
   const {session}=fixture();

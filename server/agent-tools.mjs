@@ -12,6 +12,7 @@ import {loadPlanningPilot,pilotOptions} from './planning-pilot.mjs';
 import {candidateDecisionMarkdown} from '../src/candidate-decision.js';
 import {candidateEvaluationId} from '../src/candidate-evaluation-state.js';
 import {loadPolicyCatalog} from './policy-control.mjs';
+import {evidenceIsCurrent} from './decision-evidence.mjs';
 
 export class AgentError extends Error {
   constructor(code, message, status = 400) { super(message); this.code = code; this.status = status; }
@@ -223,17 +224,27 @@ function makeReport(session, catalog) {
   if(session.pilot)lines.push(...priorityMarkdown(session));
   if(session.pilot)lines.push(...pilotSearchMarkdown(session));
   if(session.pilot)lines.push(...candidateDecisionMarkdown(session));
-  if(session.latest_policy_check)lines.push('', '## 政策与空间管控核查摘要',
-    `- 状态：${session.latest_policy_check.status}；改造动作：${session.latest_policy_check.action_type}；目标版本 v${session.latest_policy_check.goal_version}`,
-    `- 禁止性冲突：${session.latest_policy_check.prohibited_count} 项；附条件管控：${session.latest_policy_check.conditional_count} 项；边界缺失待核查类别：${session.latest_policy_check.pending_category_count} 类`,
-    ...session.latest_policy_check.evaluations.map(e=>`- ${e.label}：${e.compliance_status}${e.prohibited_clauses.length?`（禁止条款：${e.prohibited_clauses.join('、')}）`:''}${e.conditional_clauses.length?`（附条件条款：${e.conditional_clauses.join('、')}）`:''}`));
-  if(session.latest_equity_analysis)lines.push('', '## 空间公平性与可达性分析摘要',
-    `- 状态：${session.latest_equity_analysis.status}；目标版本 v${session.latest_equity_analysis.goal_version}；优先区版本 v${session.latest_equity_analysis.priority_version}`,
-    ...session.latest_equity_analysis.trade_offs.map(t=>`- ${t}`),
+  const history=[];
+  const policy=session.latest_policy_check, equity=session.latest_equity_analysis;
+  if(policy && !evidenceIsCurrent(policy,session,catalog)){
+    lines.push('', '## 政策与空间管控核查摘要','当前方案的政策适用范围待重新核查。');
+    history.push(`- 政策核查：目标 v${policy.goal_version}，动作 ${policy.action_type}，当时状态 ${policy.status}。`);
+  }else if(policy)lines.push('', '## 政策与空间管控核查摘要',
+    `- 状态：${policy.status}；改造动作：${policy.action_type}；目标版本 v${policy.goal_version}`,
+    `- 禁止性冲突：${policy.prohibited_count} 项；附条件管控：${policy.conditional_count} 项；边界缺失待核查类别：${policy.pending_category_count} 类`,
+    `- 核查规则 SHA-256：${policy.policy_sha256}；搜索批次：${policy.scope.search_id??'无'}。`,
+    ...policy.evaluations.map(e=>`- ${e.label}（${e.target_id}${e.bounds_utm?'，米制范围 '+e.bounds_utm.join(', '):''}）：${e.compliance_status}${e.prohibited_clauses.length?`（禁止条款：${e.prohibited_clauses.join('、')}）`:''}${e.conditional_clauses.length?`（附条件条款：${e.conditional_clauses.join('、')}）`:''}`));
+  if(equity && !evidenceIsCurrent(equity,session,catalog)){
+    lines.push('', '## 空间公平性与可达性分析摘要','当前方案的覆盖与投入取舍待重新分析。');
+    history.push(`- 公平性分析：目标 v${equity.goal_version}，优先区 v${equity.priority_version}。`,...equity.trade_offs.map(t=>`  - ${t}`));
+  }else if(equity)lines.push('', '## 空间公平性与可达性分析摘要',
+    `- 状态：${equity.status}；目标版本 v${equity.goal_version}；优先区版本 v${equity.priority_version}`,
+    ...equity.trade_offs.map(t=>`- ${t}`),
     '- 空间公平与人口加权公平分开表述；缺失逐格人口与出入口数据时不虚构受益人数。');
-  const report = {id, goal_version:session.goal.version, ...temperatureReportScope(session.pilot_temperature_scenarios,currentPilotProtection(session).version,currentPilotPriority(session).version,session.pilot_searches?.at(-1)?.id??null),
+  if(history.length)lines.push('', '## 历史核查记录（仅供版本对照）',...history);
+  const report = {id, goal_version:session.goal.version,decision_evidence_revision:session.decision_evidence_revision??0, ...temperatureReportScope(session.pilot_temperature_scenarios,currentPilotProtection(session).version,currentPilotPriority(session).version,session.pilot_searches?.at(-1)?.id??null),
     ...(candidateEvaluationId(session)?{candidate_evaluation_id:candidateEvaluationId(session)}:{}),
-    created_at:new Date().toISOString(), markdown:lines.join('\n')};
+    policy_sha256:catalog.policy?.sha256,created_at:new Date().toISOString(), markdown:lines.join('\n')};
   session.reports.push(report);
   session.revision += 1;
   return {status:'report_created', report:clone(report)};
@@ -288,8 +299,11 @@ export function executeTool(name, args, session, catalog) {
   return makeReport(session,catalog);
 }
 
-export function publicSession(session) {
+export function publicSession(session,catalog) {
   return {id:session.id, revision:session.revision,event_version:session.event_version || 0,active_run_id:session.active_run_id || null,
+    decision_evidence_revision:session.decision_evidence_revision??0,
+    policy_sha256:catalog?.policy?.sha256,
+    candidate_policy_actions:clone(session.candidate_policy_actions),
     tasks:publicTasks(session),context:clone(session.context), baseline:clone(session.baseline),
     ...(session.pilot?{pilot:clone(session.pilot),pilot_temperature_scenarios:clone(session.pilot_temperature_scenarios??[]),pilot_protection_versions:clone(session.pilot_protection_versions??[]),pilot_priority_versions:clone(session.pilot_priority_versions??[]),pilot_searches:clone(session.pilot_searches??[])}:{}),
     messages:clone(session.messages), goal:clone(session.goal),

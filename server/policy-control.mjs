@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {AgentError} from './agent-tools.mjs';
 import {currentPilotProtection} from '../src/protected-areas.js';
+import {decisionScope} from './decision-evidence.mjs';
 
 export const POLICY_RULES_PATH = 'public/data/policy-rules-chengdu.json';
 export const QUERY_POLICY_CLAUSES = 'query_policy_clauses';
@@ -346,7 +347,11 @@ export function checkPolicyCompliance(session, catalog, args = {}) {
           : '未发现冲突仅反映当前已覆盖规则的检查结果；缺失边界类别仍保持待核查。',
   };
 
+  const targetIds = evaluations.map(e => e.target_id);
   session.latest_policy_check = {
+    scope: decisionScope(session,targetIds),
+    target_ids: targetIds,
+    policy_sha256: policyCatalog.sha256,
     checked_at: new Date().toISOString(),
     goal_version: session.goal?.version ?? 0,
     status: overallStatus,
@@ -354,11 +359,23 @@ export function checkPolicyCompliance(session, catalog, args = {}) {
     prohibited_count: result.prohibited_count,
     conditional_count: result.conditional_count,
     pending_category_count: result.pending_category_count,
-    evaluations: evaluations.map(({target_id, label, compliance_status, can_submit, prohibited_conflicts, conditional_items}) => ({
-      target_id, label, compliance_status, can_submit,
+    evaluations: evaluations.map(({target_id, label, bounds_utm, compliance_status, can_submit, prohibited_conflicts, conditional_items}) => ({
+      target_id, label, bounds_utm, compliance_status, can_submit,
       prohibited_clauses: prohibited_conflicts.map(c => c.clause_id),
       conditional_clauses: conditional_items.map(c => c.clause_id),
     })),
   };
+  session.decision_evidence_revision = (session.decision_evidence_revision ?? 0) + 1;
+  // Keep the actions for the current batch separate from its frozen search results.
+  const batch = session.pilot_searches?.at(-1);
+  if (batch && session.candidate_policy_actions?.search_id !== batch.id) {
+    session.candidate_policy_actions = {search_id:batch.id, actions:{}};
+  }
+  for (const candidate of batch?.candidates ?? []) {
+    if (evaluations.some(e => e.target_id === candidate.id ||
+        (e.target_id === 'custom_bounds' && JSON.stringify(e.bounds_utm) === JSON.stringify(candidate.bounds_utm)))) {
+      session.candidate_policy_actions.actions[candidate.id] = actionType;
+    }
+  }
   return result;
 }
