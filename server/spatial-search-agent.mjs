@@ -50,13 +50,13 @@ export function executeSpatialSearchTool(name,args,session,catalog) {
   const quoteMatches=quoteValues.includes(args.minimum_area_m2)||
     (!request.values.length&&request.reuse&&quoted.reuse&&previous?.scope.minimum_area_m2===args.minimum_area_m2);
   if(values.length!==1||!Number.isSafeInteger(values[0])||values[0]<1||values[0]>1e6)
-    return {status:'needs_inputs',message:'请明确一个大于零的整数平方米最低改造面积，例如“最低改造面积10平方米，生成空间候选”。'};
+    return {status:'needs_inputs',message:'请提供一个明确的正整数最低改造面积（单位：平方米），例如直接发送：“预算30000元，建设单价300元/平方米，最低改造面积40平方米，生成空间候选”。'};
   if(args.minimum_area_m2!==values[0]||!quoteMatches)
-    throw new AgentError('unsupported_search_target','最低面积与本轮用户原话不符，未执行搜索。');
+    throw new AgentError('unsupported_search_target','最低改造面积与本轮用户原话不符，未执行搜索；请引导用户明确写出如“最低改造面积40平方米，生成空间候选”。');
   if(hasPendingGoalRevision(original,session.goal))return {status:'needs_inputs',
-    message:'本轮明确给出的预算、单价或面积上限尚未一致登记；请先保存这些条件，再生成空间候选。'};
+    message:'本轮提到的预算、单价或面积上限尚未完成登记；请先登记这些条件，再执行空间候选搜索。'};
   if(!Number.isFinite(session.goal.budget_rmb)||!Number.isFinite(session.goal.unit_cost_rmb_per_m2))
-    return {status:'needs_inputs',message:'请先登记预算和大于零的假设建设单价，最低面积不会代替这些条件。'};
+    return {status:'needs_inputs',message:'还缺少预算或建设单价，请补充后再生成候选。示例：“预算30000元，建设单价300元/平方米，最低改造面积40平方米，生成空间候选”。'};
   return generatePilotCandidates(session,catalog.pilot.temperature_area,{minimum_area_m2:values[0],expected_area_sha256:catalog.pilot.temperature_area.sha256});
 }
 

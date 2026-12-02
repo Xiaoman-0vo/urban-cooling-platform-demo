@@ -115,13 +115,17 @@ function setGoal(session, args, catalog) {
   for (const field of changed) {
     const value = args[field];
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1e10 ||
-        (field === 'unit_cost_rmb_per_m2' && value <= 0)) fail('invalid_goal_value', `${GOAL_NAMES[field]}数值无效。`);
-    if (!goalValueMentioned(field,value,args.evidence_quote) || !goalValueMentioned(field,value,latestUserText))
-      fail('unsupported_goal_value', `${GOAL_NAMES[field]}未与引用原话中的对应数值匹配；请先向用户确认。`);
+        (field === 'unit_cost_rmb_per_m2' && value <= 0)) fail('invalid_goal_value', `${GOAL_NAMES[field]}数值无效（预算和面积需≥0，单价需>0）。请提醒用户按示例重新输入，如：预算10000元，候选面积50平方米，建设单价100元/平方米。`);
+    if (!goalValueMentioned(field,value,args.evidence_quote) || !goalValueMentioned(field,value,latestUserText)) {
+      if (field === 'candidate_area_m2' && /最低|下限|至少|不少于/.test(latestUserText || '')) {
+        fail('unsupported_goal_value', '检测到本轮原话中将“最低改造面积（下限）”与“候选面积（上限）”混写，系统已阻止把下限当作上限登记。请提醒用户分开表述并给出正确示例：常规模式写“预算10000元，候选面积50平方米，建设单价100元/平方米”；落图试点写“预算30000元，建设单价300元/平方米，最低改造面积40平方米，生成空间候选”。');
+      }
+      fail('unsupported_goal_value', `${GOAL_NAMES[field]}未能在本轮用户原话中找到明确对应的数值；请向用户确认并给出规范写法示例（例如：预算10000元，候选面积50平方米，建设单价100元/平方米）。`);
+    }
   }
   const area = finite(catalog.nodes.get(session.context.site_id)?.properties.area_m2);
   if (own(args,'candidate_area_m2') && area !== null && args.candidate_area_m2 > area)
-    fail('candidate_exceeds_grid', `声明面积超出当前网格总面积 ${area}㎡；请核对单位或研究范围。`);
+    fail('candidate_exceeds_grid', `声明候选面积超出当前网格总面积 ${area}㎡；请提醒用户核对面积单位（应为平方米）并重新输入不超过 ${area}㎡ 的数值。`);
   const next = clone(session.goal);
   next.version += 1;
   for (const field of changed) { next[field] = args[field]; next.assumptions[field] = {source:'user_declared', evidence_quote:args.evidence_quote}; }
