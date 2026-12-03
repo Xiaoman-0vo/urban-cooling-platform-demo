@@ -185,7 +185,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
       const timeout=setTimeout(()=>controller.abort(new AgentError('turn_timeout','本轮任务超过执行时限，已完成的工具和产物保留。',504)),turnTimeoutMs);
       response.once('close',()=>{if(!response.writableEnded)controller.abort();});
       try {
-        const result=await runAgentTurn({session,context:body.context,text:body.message,planningAction:body.planning_action,catalog,client:activeClient,historicalTemperature,
+        const result=await runAgentTurn({session,context:body.context,text:body.message,planningAction:body.planning_action,candidateReference:body.candidate_reference,catalog,client:activeClient,historicalTemperature,
           heatPerception:queryHeatPerception,xhsHeatPerception:queryXhsHeatPerception,
           teamMcp:user?accounts.teamMcpFor(user):null,signal:controller.signal,
           onProgress:()=>requestStore.save(session)});

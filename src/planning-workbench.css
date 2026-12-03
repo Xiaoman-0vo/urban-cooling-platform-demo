@@ -146,3 +146,6 @@
 .evaluation-readiness summary{font-size:11px;cursor:pointer;color:#5c7f64}
 .evaluation-readiness ul{padding-left:18px;font-size:12px;line-height:1.8;color:#6a826f}
 @media(max-width:580px){.evaluation-readiness header{align-items:start;flex-direction:column;gap:5px}.evaluation-readiness dl>div{flex-direction:column;gap:4px}.evaluation-readiness dd{text-align:left}}
+
+.decision-discuss{display:block;margin-top:4px}
+.agent-candidate-context{margin:0 0 8px;color:#b9d6d0;font-size:12px}

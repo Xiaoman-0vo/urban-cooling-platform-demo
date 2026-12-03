@@ -4,7 +4,7 @@ import {candidateComparisonSummary} from './candidate-decision.js';
 import EvaluationReadiness from './EvaluationReadiness.jsx';
 
 const fmt=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:2});
-export default function CandidateDecision({decision,busy,configured,onEvaluate,onReport,onEvidence,onLocate}){
+export default function CandidateDecision({decision,busy,configured,onEvaluate,onReport,onEvidence,onLocate,onDiscuss}){
   if(!decision.rows.length)return null;
   const ready=decision.comparable,stale=decision.status==='stale';
   return <section className="candidate-decision" aria-label="本轮候选比较">
@@ -20,7 +20,9 @@ export default function CandidateDecision({decision,busy,configured,onEvaluate,o
     <div className="decision-table-wrap"><table className="decision-table"><thead><tr><th>比较对象</th><th>面积</th><th>新增费用</th><th>优先区覆盖</th><th>政策与待核事项</th><th>模型温差</th></tr></thead><tbody>
       <tr className="decision-baseline"><th>现状参考<small>不新增改造</small></th><td>—</td><td>0 元</td><td>—</td><td>—</td>
         <td>{decision.baseline?'0.000℃':decision.status==='incomparable'?'无统一比较':'待评价'}<small>{decision.baseline?`模型基线 ${decision.baseline.baseline_lst_c.toFixed(3)}℃`:decision.status==='incomparable'?'保留各候选原始结果':'先取得模型基线'}</small></td></tr>
-      {decision.rows.map((row,index)=><tr key={row.id}><th><button type="button" className="agent-text-button" onClick={()=>onLocate(index)}>{row.label} · 定位</button><small>{row.id}</small><small>{row.strategies.join(' / ')}</small></th>
+      {decision.rows.map((row,index)=><tr key={row.id}><th><button type="button" className="agent-text-button" onClick={()=>onLocate(index)}>{row.label} · 定位</button>
+          {!stale&&<button type="button" className="agent-text-button decision-discuss" disabled={busy} onClick={()=>onDiscuss(row)}>讨论{row.label}</button>}
+          <small>{row.id}</small><small>{row.strategies.join(' / ')}</small></th>
         <td>{fmt.format(row.area_m2)}㎡</td><td>{fmt.format(row.cost_rmb)} 元</td>
         <td>{row.coverageText}</td><td>{row.policyText}
           {row.pending.length>0&&<small>待核：{row.pending.join('、')}</small>}

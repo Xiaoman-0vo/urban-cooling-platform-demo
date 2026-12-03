@@ -5,7 +5,7 @@ import {candidateDecision} from './candidate-decision.js';
 import CandidateDecision from './CandidateDecision.jsx';
 
 const fmt=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:2});
-export default function PilotCandidateSearch({session,area,busy,temperatureConfigured,onGenerate,onAdopt,onPreview,onEvaluate,onEvaluateCandidates,onReport,onEvidence}) {
+export default function PilotCandidateSearch({session,area,busy,temperatureConfigured,onGenerate,onAdopt,onPreview,onDiscuss,onEvaluate,onEvaluateCandidates,onReport,onEvidence}) {
   const batch=session?.pilot_searches?.at(-1),goal=session?.goal;
   const [minimum,setMinimum]=useState(null);
   const [policyAction,setPolicyAction]=useState('');
@@ -38,7 +38,7 @@ export default function PilotCandidateSearch({session,area,busy,temperatureConfi
       <div className="planning-search-receipt"><strong>{batch.candidates.length} 个代表候选</strong><span>{fmt.format(batch.feasible_count)} 个范围满足登记条件</span><details><summary>搜索范围与限制</summary><p>检查 {fmt.format(batch.scanned_count)} 个整数米单矩形；本轮最低 {batch.scope.minimum_area_m2}㎡。代表候选尚未按降温、现场可施工性或公平性排名。</p>{batch.notes.map(note=><p key={note}>{note}</p>)}</details></div>
       {!fresh&&<p className="agent-target-gap" role="status">条件已变化，以下候选仅供回看。请重新生成后再评价或采用。</p>}
       {!batch.candidates.length&&<div className="decision-verdict" data-state="partial" role="status"><div><strong>本轮条件下没有可行候选</strong>{batch.notes.map(note=><p key={note}>{note}</p>)}</div></div>}
-      <CandidateDecision decision={candidateDecision(session,area)} onLocate={index=>view(batch.candidates[index],index)} busy={busy} configured={temperatureConfigured} onEvaluate={onEvaluateCandidates} onReport={onReport} onEvidence={onEvidence}/>
+      <CandidateDecision decision={candidateDecision(session,area)} onLocate={index=>view(batch.candidates[index],index)} onDiscuss={row=>onDiscuss({search_id:row.search_id,candidate_id:row.id})} busy={busy} configured={temperatureConfigured} onEvaluate={onEvaluateCandidates} onReport={onReport} onEvidence={onEvidence}/>
       {batch.candidates.length>0&&<><header className="planning-section-heading planning-choice-heading"><div><small>03 / 选择待复核方案</small><h4>查看位置，再决定保存哪一个</h4></div></header><div className="planning-candidate-grid">
       {batch.candidates.map((c,index)=>{
         const adopted=current?.change?.search_id===batch.id&&current.change.candidate_id===c.id&&

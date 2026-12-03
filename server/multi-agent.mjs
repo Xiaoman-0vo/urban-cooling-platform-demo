@@ -12,7 +12,8 @@ import {scenarioConstraintCheck,temperatureResultSummary} from '../src/scenario-
 import {UPDATE_PILOT_PROTECTION,updatePilotProtection} from './pilot-protection.mjs';
 import {UPDATE_PILOT_PRIORITY,updatePilotPriority} from './pilot-priority.mjs';
 import {GENERATE_PILOT_CANDIDATES,ADOPT_PILOT_CANDIDATE,generatePilotCandidates,adoptPilotCandidate} from './pilot-search.mjs';
-import {pilotSearchIsCurrent} from '../src/pilot-search-state.js';
+import {candidateFollowup,candidateFollowupReply} from './candidate-followup.mjs';
+import {currentCandidateReference,pilotSearchIsCurrent} from '../src/pilot-search-state.js';
 import {READ_SPATIAL_SEARCH,executeSpatialSearchTool,spatialSearchTurnReply} from './spatial-search-agent.mjs';
 import {spatialSearchRequest} from './spatial-search-evidence.mjs';
 import {currentPilotPriority,priorityComparison} from '../src/priority-areas.js';
@@ -55,7 +56,7 @@ function stateSnapshot(session,catalog) {
     protection:currentPilotProtection(session),priority:currentPilotPriority(session),priority_comparison:session.pilot?priorityComparison(session):null,
     ...(evidenceIsCurrent(session.latest_policy_check,session,catalog)?{latest_policy_check:session.latest_policy_check}:{}),
     ...(evidenceIsCurrent(session.latest_equity_analysis,session,catalog)?{latest_equity_analysis:{status:session.latest_equity_analysis.status,goal_version:session.latest_equity_analysis.goal_version,trade_offs:session.latest_equity_analysis.source_search_id ? comparison?.tradeoffs : session.latest_equity_analysis.trade_offs}}:{}),
-    candidate_comparison:comparison,
+    candidate_comparison:comparison,discussed_candidate:currentCandidateReference(session.discussed_candidate,session),
     latest_spatial_search:session.pilot_searches?.length?{id:session.pilot_searches.at(-1).id,is_current:pilotSearchIsCurrent(session.pilot_searches.at(-1),session),
       goal_version:session.pilot_searches.at(-1).scope.goal_version,minimum_area_m2:session.pilot_searches.at(-1).scope.minimum_area_m2,
       feasible_count:session.pilot_searches.at(-1).feasible_count,
@@ -81,7 +82,7 @@ function delegationArguments(args) {
     throw new AgentError('invalid_delegation','请提供1至800字的子任务，不能附加其他参数。');
 }
 
-export async function runCollaborativeTurn({session,context,text,planningAction,catalog,client,historicalTemperature,heatPerception,xhsHeatPerception,teamMcp,signal,maxRounds=8,budgetLimits,onProgress=async()=>{}}) {
+export async function runCollaborativeTurn({session,context,text,planningAction,candidateReference,catalog,client,historicalTemperature,heatPerception,xhsHeatPerception,teamMcp,signal,maxRounds=8,budgetLimits,onProgress=async()=>{}}) {
   const snapshotAction=['heat_perception','xhs_heat_perception'].includes(planningAction?.type);
   const xhsAction=planningAction?.type==='xhs_heat_perception';
   if(snapshotAction&&(!(xhsAction?xhsHeatPerception:heatPerception)||Object.keys(planningAction).length!==1))
@@ -102,6 +103,12 @@ export async function runCollaborativeTurn({session,context,text,planningAction,
     throw new AgentError('baseline_changed','候选范围或资料已变化，请开始新试点会话。',409);
   ensureTaskState(session);
   if(session.active_run_id)throw new AgentError('session_busy','上一轮协作任务尚未结束。',409);
+  const focus = currentCandidateReference(candidateReference,session);
+  if (candidateReference !== undefined && !focus)
+    throw new AgentError('invalid_candidate_reference','所选候选已失效，请从当前批次重新选择。',409);
+  const followup = planningAction === undefined ? candidateFollowup(session,text,focus) : null;
+  if (focus || followup?.reference) session.discussed_candidate = followup?.reference ?? focus;
+  delete session.pending_candidate_question;
   session.context=next;
   const runId=randomUUID(),budget=createRunBudget(budgetLimits);
   const pilotEvaluations=new Map();
@@ -122,7 +129,7 @@ export async function runCollaborativeTurn({session,context,text,planningAction,
   const snapshotOnly=archiveTools.size>0&&!requestFresh&&!useTeamMcp&&heatSnapshotOnly(text);
   const localSnapshot=archiveTools.size>0&&!requestFresh&&!useTeamMcp&&!historicalRequest&&
     (snapshotAction||client.localPlanning||(canReadXhs&&snapshotOnly));
-  const executionKind=localSnapshot?'mcp_read':historicalRequest?'historical_temperature':
+  const executionKind=followup?'local_planning':localSnapshot?'mcp_read':historicalRequest?'historical_temperature':
     manual||client.localPlanning||requestFresh?'local_planning':'llm';
   session.messages.push({id:randomUUID(),role:'user',content:text.trim(),turn_id:runId,created_at:new Date().toISOString()});
   const coordinator=AGENT_ROLES.coordinator;
@@ -192,6 +199,7 @@ export async function runCollaborativeTurn({session,context,text,planningAction,
   }
   const scopedInstructions=role=>[
     role.instructions,session.pilot&&PILOT_INSTRUCTIONS,
+    currentCandidateReference(session.discussed_candidate,session)&&'当前对话所指候选见 discussed_candidate。解释取舍时引用该候选及当前批次可核实的数据。',
     archiveTools.size>0&&role.id==='coordinator'&&'用户需要公开热感知样本时，可委派公众热感知Agent（或资料核查）并按工具返回的来源和范围汇总。',
     archiveTools.size>0&&(role.id==='data_audit'||role.id==='heat_perception')&&`按用户指定的平台调用 ${[...archiveTools.keys()].join('、')}，并说明城市级抽样范围。`,
     useTeamMcp&&role.id==='coordinator'&&'用户明确请求团队 MCP 查询。委派资料核查并转交查询范围，依据工具结果回答。',
@@ -342,7 +350,35 @@ export async function runCollaborativeTurn({session,context,text,planningAction,
   try {
     await checkpoint();
     let grounded, modelAnswer;
-    if(historicalRequest){
+    if (followup?.type === 'budget') {
+      const {amount,minimum} = followup;
+      if (!Number.isSafeInteger(minimum) || minimum < 1 || minimum > 1e6)
+        throw new AgentError('invalid_search_target','最低改造面积应为 1 至 1000000 之间的整数平方米。');
+      const previousBatch = session.pilot_searches.at(-1);
+      const changed = session.goal.budget_rmb !== amount || previousBatch.scope.minimum_area_m2 !== minimum;
+      if (changed) {
+        await runProgramTool(root,'set_planning_goal',{budget_rmb:amount,evidence_quote:text.trim()});
+        delete session.discussed_candidate;
+      }
+      const unitCost = session.goal.unit_cost_rmb_per_m2;
+      const floor = Math.round(minimum * unitCost * 100) / 100;
+      const deficit = Math.round((floor - amount) * 100) / 100;
+      const result = deficit > 0 ? `预算缺口 ${deficit} 元，这组条件下没有可行候选。` :
+        `可在工作台按最低 ${minimum}㎡ 生成候选，核对空间和保留区条件。`;
+      grounded = `当前预算 ${amount} 元。最低 ${minimum}㎡ 按单价 ${unitCost} 元/㎡ 计算，至少需要 ${floor} 元。${result}`;
+      if (changed) grounded += ' 上一批候选已归入历史。';
+    } else if (followup?.type === 'clarify') {
+      session.pending_candidate_question = {search_id:followup.search_id,intent:followup.intent};
+      grounded = followup.reply;
+    } else if (followup?.type === 'unavailable') {
+      grounded = followup.reply;
+    } else if (followup) {
+      if (followup.type === 'policy') {
+        await specialist('policy_control','复核所选候选的改造动作',child =>
+          runProgramTool(child,CHECK_POLICY_COMPLIANCE,{candidate_id:followup.reference.candidate_id,action_type:followup.action}));
+      }
+      grounded = candidateFollowupReply(session,catalog,followup);
+    } else if(historicalRequest){
       consumeBudget(budget,'tool_calls');
       let result={...historicalRequest,status:'needs_inputs'};
       if(historicalRequest.grid_id && historicalRequest.date){

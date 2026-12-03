@@ -733,6 +733,7 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
       <section className="pilot-map-preview" aria-label="地图候选预览" data-search-id={pilotPreview.details?.search_id} data-candidate-id={pilotPreview.details?.candidate_id}><div><small>地图范围预览</small><strong>{pilotPreview.details?.label||'改造范围与约束'}</strong>
         {pilotPreview.details?.area_m2!=null&&<span>{pilotPreview.details.area_m2}㎡ · 假设费用 {pilotPreview.details.cost_rmb?.toLocaleString('zh-CN')} 元</span>}
         <p>青绿为选中范围，黄色为登记试算区，粉色为保留区，蓝色为优先区。</p></div>
+        {pilotPreview.details?.candidate_id&&<button onClick={()=>{setPlanningWorkspace(true);setAgentNavigation({id:++workflowRequest.current,section:'candidate_chat'});setAgentOpen(true);}}>讨论这个候选</button>}
         <button onClick={()=>{setPlanningWorkspace(true);setAgentNavigation({id:++workflowRequest.current,section:'edit'});setAgentOpen(true);}}>返回候选与评价</button>
         <button aria-label="结束地图范围预览" onClick={()=>setPilotPreview(null)}><X size={18}/></button>
       </section>}

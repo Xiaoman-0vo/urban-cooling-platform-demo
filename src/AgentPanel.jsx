@@ -12,6 +12,7 @@ import HeatCollection from './HeatCollection.jsx';
 import PilotTemperature from './PilotTemperature.jsx';
 import InspectionList from './InspectionList.jsx';
 import {candidateDecision} from './candidate-decision.js';
+import {currentCandidateReference} from './pilot-search-state.js';
 
 const STORAGE='urbancool-project-agent-v1';
 const format=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:2});
@@ -54,6 +55,7 @@ export default function AgentPanel({open,onOpenChange,workspace=false,context,on
   const [pilotMode,setPilotMode]=useState(false);
   const [temperatureEditorVersion,setTemperatureEditorVersion]=useState(0);
   const [evidenceRun,setEvidenceRun]=useState(null);
+  const [candidateSelection,setCandidateSelection]=useState(null);
   const [draftFields,setDraftFields]=useState({budget_rmb:'',candidate_area_m2:'',unit_cost_rmb_per_m2:''});
   const scrollRef=useRef(null),abortRef=useRef(null),inputRef=useRef(null),sessionRef=useRef(null),contextRef=useRef(context),generationRef=useRef(0);
   const newSessionRef=useRef(false);
@@ -75,6 +77,12 @@ export default function AgentPanel({open,onOpenChange,workspace=false,context,on
   useEffect(()=>{
     if(!open||!health||!navigation||busy||appliedNavigation.current===navigation.id)return;
     appliedNavigation.current=navigation.id;
+    if(navigation.section==='candidate_chat'){
+      setPilotMode(pilotAvailable);
+      setTab('chat');
+      inputRef.current?.focus();
+      return;
+    }
     if(navigation.section==='inspection'){setTab('inspection');return;}
     if(['goals','edit','evaluate','report'].includes(navigation.section)){setPilotMode(pilotAvailable);setTab('plans');}
   },[open,Boolean(health),navigation?.id,pilotAvailable,busy]);
@@ -88,7 +96,7 @@ export default function AgentPanel({open,onOpenChange,workspace=false,context,on
   useEffect(()=>{
     newSessionRef.current=false;
     generationRef.current++;abortRef.current?.abort();abortRef.current=null;
-    updateSession(null);setError(null);setSending(false);setEvidenceRun(null);setStoppingRun(null);onPreview?.(null);
+    updateSession(null);setCandidateSelection(null);setError(null);setSending(false);setEvidenceRun(null);setStoppingRun(null);onPreview?.(null);
   },[scopeKey]);
   useEffect(()=>{
     if(!open)return;
@@ -139,6 +147,17 @@ export default function AgentPanel({open,onOpenChange,workspace=false,context,on
     return()=>{active=false;clearInterval(timer);controller.abort();};
   },[busy,session?.id,scopeKey,accountId]);
 
+  const candidateReferenceFor = current => {
+    if (!pilotActive || !current || candidateSelection?.session_id !== current.id) return null;
+    return currentCandidateReference(candidateSelection,current);
+  };
+  const previewWithCandidate = useCallback((collection,point,zoom,details) => {
+    const current=sessionRef.current;
+    const reference=currentCandidateReference(details,current);
+    if (point && reference) setCandidateSelection({...reference,session_id:current.id});
+    onPreview?.(collection,point,zoom,details);
+  },[onPreview]);
+
   async function send(text=input,planningAction,keepTab=false) {
     if(abortRef.current||sessionRef.current?.active_run_id||!text.trim())return;
     generationRef.current++;
@@ -154,9 +173,15 @@ export default function AgentPanel({open,onOpenChange,workspace=false,context,on
         updateSession(current);
       }
       setSession({...current,messages:[...current.messages,{id:'pending-user',role:'user',content:text.trim()}]});
+      const reference=planningAction ? null : candidateReferenceFor(current);
       const result=await request('/chat',{session_id:current.id,message:text,context:startingContext,
-        ...(planningAction?{planning_action:planningAction}:{})},controller.signal);
-      if(abortRef.current===controller){updateSession(result.session);return true;}
+        ...(planningAction?{planning_action:planningAction}:{}),
+        ...(reference?{candidate_reference:reference}:{})},controller.signal);
+      if(abortRef.current===controller){
+        updateSession(result.session);
+        if(reference)setCandidateSelection(null);
+        return true;
+      }
     } catch(err) {
       if(abortRef.current!==controller||controller.signal.aborted)return;
       if(err.session)updateSession(err.session);
@@ -224,6 +249,15 @@ export default function AgentPanel({open,onOpenChange,workspace=false,context,on
   const temperatureArea=pilotActive?health.pilot.temperature_area:null;
   const temperatureScenarios=session?.pilot_temperature_scenarios||[];
   const decision=candidateDecision(session,temperatureArea);
+  const activeCandidate = candidateReferenceFor(session) ?? session?.discussed_candidate;
+  const discussionRow = decision.status === 'stale' ? null :
+    decision.rows.find(row => row.search_id === activeCandidate?.search_id && row.id === activeCandidate.candidate_id);
+
+  function discussCandidate(reference) {
+    if (!currentCandidateReference(reference,session)) return;
+    setCandidateSelection({...reference,session_id:session.id});
+    setTab('chat');
+  }
   function discussInspection(item) {
     const status={pending:'待核查',verified:'已核查',dismissed:'暂不采用'}[item.status];
     setInput([
@@ -323,7 +357,7 @@ export default function AgentPanel({open,onOpenChange,workspace=false,context,on
         <details className="planning-goal-editor" open={!session?.goal?.version}><summary>调整预算与单价</summary><p className="agent-caption">{pilot?'填写预算及假设单价。落图情景按所画面积核算费用，面积上限可选填。':'容量和单价由你声明，暂不代表已核实的可施工空间。'}</p><form className="agent-goal-form" onSubmit={submitAssumptions}>{Object.entries(draftFields).map(([field,value])=><label key={field}>{pilot&&field==='candidate_area_m2'?'面积上限（选填）':GOAL_LABELS[field][0]}<div><input type="number" min={field==='unit_cost_rmb_per_m2'?'0.01':'0'} step="any" value={value} placeholder={session?.goal?.[field] != null?String(session.goal[field]):'待提供'} onChange={event=>setDraftFields(previous=>({...previous,[field]:event.target.value}))} disabled={busy}/><span>{GOAL_LABELS[field][1]}</span></div></label>)}<button className="agent-primary" disabled={busy||(localPlanning&&!pilot)||!Object.values(draftFields).some(Boolean)}>{pilot?'保存预算与单价':'登记条件并生成草案'}</button></form></details>
         {session?.goal?.version>0&&<div className="agent-goal-summary">{Object.entries(GOAL_LABELS).filter(([field])=>session.goal[field]!=null).map(([field,[label,unit]])=><div key={field}><span>{label}</span><strong>{format.format(session.goal[field])} {unit}</strong></div>)}<p>建筑保持不变 · 费用不含养护</p></div>}
         {temperatureArea&&<div ref={temperatureRef}><PilotTemperature key={`${scopeKey}:${temperatureEditorVersion}`} area={temperatureArea} configured={health.pilot.temperature_configured} scenarios={temperatureScenarios}
-          busy={busy} planningSession={session} protectionVersions={session?.pilot_protection_versions||[]} priorityVersions={session?.pilot_priority_versions||[]} priorityComparison={priorityComparison(session)} onMapEdit={onMapEdit} onPreview={onPreview} onEvidence={openEvidence}
+          busy={busy} planningSession={session} protectionVersions={session?.pilot_protection_versions||[]} priorityVersions={session?.pilot_priority_versions||[]} priorityComparison={priorityComparison(session)} onMapEdit={onMapEdit} onPreview={previewWithCandidate} onDiscussCandidate={discussCandidate} onEvidence={openEvidence}
           onGenerateCandidates={args=>send('按当前约束生成空间候选',{type:'generate_spatial_candidates',...args},true)}
           onEvaluateCandidates={args=>send('评价本轮全部候选',{type:'evaluate_spatial_candidates',...args},true)}
           onAdoptCandidate={args=>send('采用空间候选',{type:'adopt_spatial_candidate',...args},true)}
@@ -358,6 +392,9 @@ export default function AgentPanel({open,onOpenChange,workspace=false,context,on
       </div>}
       {tab==='evidence'&&<AgentEvidence key={`${sessionId}:${evidenceRun}`} traces={session?.traces||[]} tasks={tasks} runId={evidenceRun} isRunning={Boolean(evidenceRun&&activeRun===evidenceRun)} loadEvidence={loadEvidence} onShowAll={()=>setEvidenceRun(null)} onLocate={onLocate}/>}
       <footer className="agent-composer">
+        {tab==='chat'&&discussionRow&&<p className="agent-candidate-context" role="status">
+          正在讨论 <strong>{discussionRow.label}</strong> · {format.format(discussionRow.area_m2)}㎡ · {format.format(discussionRow.cost_rmb)} 元
+        </p>}
         {tab==='chat'&&<form onSubmit={event=>{event.preventDefault();send();}}>
           <label className="agent-sr-only" htmlFor="agent-question">规划问题</label>
           <textarea ref={inputRef} id="agent-question" rows={2} maxLength={4000} placeholder="描述你的规划目标，或询问当前场地…" value={input} onChange={event=>setInput(event.target.value)} disabled={busy} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();send();}}}/>

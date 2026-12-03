@@ -277,3 +277,50 @@ test('a failed policy check preserves coverage, permits export, and retries only
   assert.match(session.reports.at(-1).markdown,/消防.+重叠/);
   assert.equal(session.pilot_temperature_scenarios?.length??0,0);
 });
+
+test('candidate dialogue resolves a choice, rechecks only its policy and expires references after a budget revision',async()=>{
+  const {session,run}=fixture();
+  const area=catalog.pilot.temperature_area;
+  const ask=(text,candidateReference)=>runAgentTurn({session,context,catalog,text,candidateReference,
+    client:{complete:()=>assert.fail('Candidate follow-ups use existing evidence and policy tools')}});
+  await run({type:'set_conditions',fields:{budget_rmb:30000,unit_cost_rmb_per_m2:300}});
+  await run({type:'update_priority',operation:'add',bounds_utm:[412541,3389123,412548,3389132],
+    label:'优先',expected_priority_version:0,expected_area_sha256:area.sha256});
+  const prepared=await run({type:'generate_spatial_candidates',review_candidates:true,minimum_area_m2:40,expected_area_sha256:area.sha256});
+  const [first,larger,preferred]=candidateDecision(prepared).rows;
+  const reference={search_id:preferred.search_id,candidate_id:preferred.id};
+  const last=view=>view.messages.at(-1).content;
+  const question='刚才那两个都覆盖了63㎡，为什么选这个？';
+
+  assert.match(last(await ask(question)),/想讨论哪一个/);
+  const selected=await ask('候选 3');
+  assert.deepEqual(selected.discussed_candidate,reference);
+  assert.match(last(selected),/少投入 10800 元/);
+  assert.ok([preferred.id,larger.id].every(id=>last(selected).includes(id)));
+  assert.match(last(await ask(question,reference)),/附条件/);
+  assert.equal(session.traces.length,prepared.traces.length);
+
+  const review=await ask('如果改成种乔木呢？');
+  const trace=review.traces.at(-1);
+  const [afterFirst,afterLarger,afterPreferred]=candidateDecision(review).rows;
+  assert.equal(review.traces.length,prepared.traces.length+1);
+  assert.ok(review.tasks.some(task=>task.agent_id==='policy_control'&&task.run_id===trace.turn_id));
+  assert.deepEqual(trace.arguments,{candidate_id:preferred.id,action_type:'tree_planting'});
+  assert.match(last(review),/乔木种植/);
+  assert.deepEqual(review.pilot_searches,prepared.pilot_searches);
+  assert.deepEqual(afterFirst.policy,first.policy);
+  assert.deepEqual(afterLarger.policy,larger.policy);
+  assert.deepEqual(afterPreferred.equity,preferred.equity);
+  assert.deepEqual(afterPreferred.temperature,preferred.temperature);
+
+  const revised=await ask('把预算降到1万，最低还是40㎡');
+  assert.equal(revised.goal.budget_rmb,10000);
+  assert.equal(revised.goal.candidate_area_m2,prepared.goal.candidate_area_m2);
+  assert.equal(revised.discussed_candidate,null);
+  assert.match(last(revised),/至少需要 12000 元。预算缺口 2000 元/);
+  assert.equal(candidateDecision(revised).status,'stale');
+  assert.deepEqual(revised.pilot_searches,prepared.pilot_searches);
+  assert.equal(revised.traces.at(-1).tool,'set_planning_goal');
+  await assert.rejects(ask(question,reference),{code:'invalid_candidate_reference'});
+  assert.match(last(await ask('如果改成种乔木呢？')),/当前条件下没有可讨论的候选/);
+});

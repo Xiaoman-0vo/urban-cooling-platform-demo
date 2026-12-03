@@ -6,7 +6,7 @@ import {applyGoalToPilotTemperature,pilotTemperatureReport} from './pilot-temper
 import {temperatureReportScope} from '../src/pilot-map.js';
 import {currentPilotProtection,protectionVersionChanged} from '../src/protected-areas.js';
 import {currentPilotPriority,priorityComparison,priorityMarkdown} from '../src/priority-areas.js';
-import {pilotSearchMarkdown,pilotSearchIsCurrent} from '../src/pilot-search-state.js';
+import {currentCandidateReference,pilotSearchMarkdown,pilotSearchIsCurrent} from '../src/pilot-search-state.js';
 import {goalValueMentioned,predictionRequested,pilotPredictionRequested} from './goal-evidence.mjs';
 import {loadPlanningPilot,pilotOptions} from './planning-pilot.mjs';
 import {candidateDecision,candidateDecisionMarkdown} from '../src/candidate-decision.js';
@@ -306,6 +306,7 @@ export function publicSession(session,catalog) {
   return {id:session.id, revision:session.revision,event_version:session.event_version || 0,active_run_id:session.active_run_id || null,
     decision_evidence_revision:session.decision_evidence_revision??0,
     policy_sha256:catalog?.policy?.sha256,
+    discussed_candidate:currentCandidateReference(session.discussed_candidate,session),
     candidate_reviews:clone(currentCandidateReviews(session,catalog)),
     candidate_policy_actions:clone(session.candidate_policy_actions),
     tasks:publicTasks(session),context:clone(session.context), baseline:clone(session.baseline),
