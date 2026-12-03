@@ -1,5 +1,6 @@
 import {execFile} from 'node:child_process';
 import {resolve} from 'node:path';
+import {stat} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {AgentError} from './agent-tools.mjs';
@@ -40,6 +41,38 @@ export function historicalTemperatureRequest(text, {selection, siteId, nodes, pe
   const date = dates.length===1 && !partialDate ? dates[0] :
     (!dates.length && !partialDate && followUp ? pending.date : null);
   return {grid_id,date};
+}
+
+const requiredFiles = ['tabular-v3/model.joblib','data-v3/manifest.json','data-v3/test.jsonl','data-v3/reference.jsonl','fit_tabular_v2.py'];
+const projectDirectory = fileURLToPath(new URL('../',import.meta.url));
+
+async function fileExists(path) {
+  try { return (await stat(path)).isFile(); }
+  catch (error) { if (['ENOENT','ENOTDIR'].includes(error.code)) return false; throw error; }
+}
+
+// Resolve and check the shared runtime once per server, independently of account LLM settings.
+export async function loadHistoricalRuntime({root=process.env.URBANCOOL_LST_ROOT,python=process.env.URBANCOOL_LST_PYTHON || 'python'}={}) {
+  const unavailable = (status, extra={}) => ({historicalTemperature:null,temperatureRuntime:{status,...extra}});
+  try {
+    if (!root) {
+      for (const relative of ['finetune-temperature-deepseek','../finetune-temperature-deepseek','../../finetune-temperature-deepseek']) {
+        const path = resolve(projectDirectory,relative);
+        if (await fileExists(resolve(path,requiredFiles[0]))) { root = path; break; }
+      }
+    }
+    if (!root) return unavailable('not_configured',{required_files:requiredFiles});
+    const missing = [];
+    for (const file of requiredFiles) if (!await fileExists(resolve(root,file))) missing.push(file);
+    if (missing.length) return unavailable('missing_assets',{missing_files:missing});
+    const {stdout} = await run(python,[program,'--experiment',resolve(root),'--grid','E4125_N33891','--date','2022-09-28','--check-runtime'],
+      {timeout:30000,maxBuffer:16384,windowsHide:true,env:{...process.env,PYTHONDONTWRITEBYTECODE:'1',OMP_NUM_THREADS:'2'}});
+    const result = JSON.parse(stdout);
+    if (result.status !== 'ready') return unavailable('verification_failed');
+    return {historicalTemperature:createHistoricalTemperature({root,python}),temperatureRuntime:result};
+  } catch (error) {
+    return unavailable(error.code === 'ENOENT' ? 'python_unavailable' : 'verification_failed');
+  }
 }
 
 export function createHistoricalTemperature({root=process.env.URBANCOOL_LST_ROOT, python=process.env.URBANCOOL_LST_PYTHON || 'python'}={}) {

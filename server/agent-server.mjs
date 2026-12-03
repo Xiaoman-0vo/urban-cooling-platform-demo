@@ -8,7 +8,7 @@ import {createDeepSeekClient, runAgentTurn} from './project-agent.mjs';
 import {publicRoles} from './agent-roles.mjs';
 import {recoverInterruptedTasks} from './agent-task-state.mjs';
 import {DEFAULT_RUN_LIMITS} from './agent-runtime.mjs';
-import {createHistoricalTemperature} from './historical-lst.mjs';
+import {loadHistoricalRuntime} from './historical-lst.mjs';
 import {queryHeatPerception,queryXhsHeatPerception,requestHeatCollection} from './heat-perception-client.mjs';
 import {loadTeamMcpPresets} from './team-mcp.mjs';
 import {checkCollectionReadiness} from './collection-readiness.mjs';
@@ -66,7 +66,7 @@ async function requestBody(request,maxBytes=32768) {
   catch { throw new AgentError('invalid_json','请求不是有效 JSON。'); }
 }
 
-export function createAgentServer({catalog,client,store,accounts,historicalTemperature,staticFiles,classifierService,port=5181,uiPorts=[5173,4190],siteOrigin,turnTimeoutMs=180000}) {
+export function createAgentServer({catalog,client,store,accounts,historicalTemperature,temperatureRuntime,staticFiles,classifierService,port=5181,uiPorts=[5173,4190],siteOrigin,turnTimeoutMs=180000}) {
   const hosts=new Set([`127.0.0.1:${port}`,`localhost:${port}`]);
   const origins=new Set(uiPorts.flatMap(p=>[`http://127.0.0.1:${p}`,`http://localhost:${p}`]));
   if(siteOrigin){
@@ -141,6 +141,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
           ...(modelConnection?{model_connection:modelConnection}:{}),
           heat_perception:{transport:'mcp_stdio',collection:Boolean(user),xiaohongshu:true},
           ...(activeClient.localPlanning?{local_planning:true}:{}),
+          ...(temperatureRuntime?{temperature_runtime:temperatureRuntime}:{}),
           ...(historicalTemperature?{historical_temperature:{sample_prompt:historicalTemperature.sample_prompt}}:{}),
           ...(catalog.pilot?{pilot:{site_id:catalog.pilot.site_id,scenario_id:catalog.pilot.scenario_id,
             candidates:catalog.pilot.candidates,outstanding:catalog.pilot.outstanding,
@@ -233,7 +234,7 @@ export async function startAgentServer({workbench=false}={}) {
   }
   const accounts=workbench||process.env.URBANCOOL_ACCOUNTS==='1'?await startAccounts(siteOrigin):null;
   const classifierService=canManageClassifier({workbench,host})?createLocalClassifierService():null;
-  const server=createAgentServer({catalog,client,store,accounts,staticFiles,classifierService,port,siteOrigin,historicalTemperature:createHistoricalTemperature()});
+  const server=createAgentServer({catalog,client,store,accounts,staticFiles,classifierService,port,siteOrigin,...await loadHistoricalRuntime()});
   if(accounts)server.on('close',()=>accounts.close());
   if(classifierService)server.on('close',()=>classifierService.close());
   server.listen(port,host,()=>console.log(`UrbanCool Agent: ${siteOrigin||`http://127.0.0.1:${port}`} (${accounts?'accounts':localPlanning?'local trial':client.configured?'DeepSeek configured':'DEEPSEEK_API_KEY missing'})`));

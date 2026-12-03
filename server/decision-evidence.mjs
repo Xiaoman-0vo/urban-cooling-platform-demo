@@ -24,7 +24,7 @@ export function decisionScope(session,targetIds) {
 
 export function evidenceIsCurrent(record, session, catalog) {
   if (!record?.scope || !Array.isArray(record.target_ids)) return false;
-  if (record.policy_sha256 && record.policy_sha256 !== catalog.policy?.sha256) return false;
+  if (record.policy_sha256 && record.policy_sha256 !== catalog?.policy?.sha256) return false;
   const current = decisionScope(session,record.target_ids);
   if (JSON.stringify(record.scope) !== JSON.stringify(current)) return false;
   const batch = session.pilot_searches?.at(-1);
@@ -34,4 +34,30 @@ export function evidenceIsCurrent(record, session, catalog) {
     for (const candidate of batch.candidates) activeIds.add(candidate.id);
   }
   return record.target_ids.every(id => activeIds.has(id));
+}
+
+// Project only evidence applicable to the displayed batch. Old sessions may have only the latest review.
+export function currentCandidateReviews(session, catalog) {
+  const batch = session.pilot_searches?.at(-1);
+  if (!batch || !pilotSearchIsCurrent(batch, session)) return {};
+  const equity = session.candidate_equity_reviews?.[batch.id] ?? session.latest_equity_analysis;
+  const equityRows = evidenceIsCurrent(equity, session, catalog) && equity.source_search_id === batch.id
+    ? (equity.candidate_distribution ?? []) : [];
+  const reviews = {};
+  for (const candidate of batch.candidates) {
+    const record = session.candidate_policy_reviews?.[candidate.id] ?? session.latest_policy_check;
+    const action = session.candidate_policy_actions?.actions?.[candidate.id] ?? 'ground_greening';
+    const match = record?.action_type === action && evidenceIsCurrent(record, session, catalog) &&
+      record.evaluations.find(row => row.target_id === candidate.id &&
+        JSON.stringify(row.bounds_utm) === JSON.stringify(candidate.bounds_utm));
+    const coverage = equityRows.find(row => row.id === candidate.id && row.estimated_cost_rmb === candidate.cost_rmb);
+    reviews[candidate.id] = {
+      policy: match ? {...match, action_type:action, action_label:record.action_label,
+        evidence_id:record.evidence_id,policy_sha256:record.policy_sha256,checked_at:record.checked_at,covered_clauses:record.covered_clauses,
+        boundary_source_status:record.boundary_source_status} : null,
+      equity: coverage ? {...coverage,evidence_id:equity.evidence_id,analyzed_at:equity.analyzed_at,priority_version:equity.priority_version} : null,
+      errors: session.candidate_review_errors?.[batch.id] ?? {},
+    };
+  }
+  return reviews;
 }

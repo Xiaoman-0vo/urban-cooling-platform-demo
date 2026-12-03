@@ -92,7 +92,7 @@ export async function evaluatePilotTemperature(session,area,id,estimator,{runId,
   if(conflicts.length)throw new AgentError('protected_area_conflict',`与保留区「${conflicts.map(c=>c.label).join('、')}」重叠，不能运行评价。`,409);
   if(scenario.result)return {status:'temperature_scenario_result_reused',scenario:structuredClone(scenario)};
   if(!estimator?.evaluatePilot)
-    throw new AgentError('pilot_temperature_unavailable','请先配置本地 V3 模型数据和 Python，再运行地表温度试算。',503);
+    throw new AgentError('pilot_temperature_unavailable','服务端 V3 温度模型尚未就绪，请管理员检查模型目录和 Python 环境。',503);
   const result=await estimator.evaluatePilot({
     grid_id:scenario.grid_id, date:scenario.reference_date, scene_id:scenario.scene_id,
     bounds_utm:scenario.bounds_utm, area_m2:scenario.area_m2, area_sha256:scenario.area_sha256,

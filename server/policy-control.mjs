@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {resolve} from 'node:path';
 import {AgentError} from './agent-tools.mjs';
 import {currentPilotProtection} from '../src/protected-areas.js';
@@ -327,12 +327,15 @@ export function checkPolicyCompliance(session, catalog, args = {}) {
 
   const result = {
     status: overallStatus,
+    evidence_id: randomUUID(),
     site_id: siteId,
     action_type: actionType,
     action_label: ACTION_LABELS[actionType],
     policy_sha256: policyCatalog.sha256,
     source_path: policyCatalog.path,
     boundary_source_status: sitePolicy ? sitePolicy.status : 'missing_official_boundaries',
+    search_id: session.pilot_searches?.at(-1)?.candidates.some(c => evaluations.some(e => e.target_id === c.id))
+      ? session.pilot_searches.at(-1).id : null,
     checked_count: evaluations.length,
     prohibited_count: evaluations.filter(e => e.compliance_status === 'prohibited').length,
     conditional_count: evaluations.filter(e => e.compliance_status === 'conditional').length,
@@ -348,7 +351,16 @@ export function checkPolicyCompliance(session, catalog, args = {}) {
   };
 
   const targetIds = evaluations.map(e => e.target_id);
+  const previous = session.latest_policy_check;
+  const batch = session.pilot_searches?.at(-1);
+  const reviews = session.candidate_policy_reviews ??= {};
+  if (batch && previous?.scope?.search_id === batch.id) {
+    for (const c of batch.candidates) {
+      if (previous.target_ids?.includes(c.id)) reviews[c.id] ??= previous;
+    }
+  }
   session.latest_policy_check = {
+    evidence_id:result.evidence_id,
     scope: decisionScope(session,targetIds),
     target_ids: targetIds,
     policy_sha256: policyCatalog.sha256,
@@ -359,21 +371,27 @@ export function checkPolicyCompliance(session, catalog, args = {}) {
     prohibited_count: result.prohibited_count,
     conditional_count: result.conditional_count,
     pending_category_count: result.pending_category_count,
-    evaluations: evaluations.map(({target_id, label, bounds_utm, compliance_status, can_submit, prohibited_conflicts, conditional_items}) => ({
-      target_id, label, bounds_utm, compliance_status, can_submit,
-      prohibited_clauses: prohibited_conflicts.map(c => c.clause_id),
-      conditional_clauses: conditional_items.map(c => c.clause_id),
+    action_label: result.action_label,
+    boundary_source_status: result.boundary_source_status,
+    covered_clauses: [...new Set(activeZones.filter(zone => validBox(zone.bounds_utm) &&
+      (!clausesById.has(zone.clause_id) || clausesById.get(zone.clause_id).applicable_actions.includes(actionType))).map(zone => zone.clause_id))],
+    evaluations: evaluations.map(e => ({
+      ...e,
+      prohibited_clauses: e.prohibited_conflicts.map(c => c.clause_id),
+      conditional_clauses: e.conditional_items.map(c => c.clause_id),
     })),
   };
   session.decision_evidence_revision = (session.decision_evidence_revision ?? 0) + 1;
   // Keep the actions for the current batch separate from its frozen search results.
-  const batch = session.pilot_searches?.at(-1);
   if (batch && session.candidate_policy_actions?.search_id !== batch.id) {
     session.candidate_policy_actions = {search_id:batch.id, actions:{}};
   }
   for (const candidate of batch?.candidates ?? []) {
-    if (evaluations.some(e => e.target_id === candidate.id ||
-        (e.target_id === 'custom_bounds' && JSON.stringify(e.bounds_utm) === JSON.stringify(candidate.bounds_utm)))) {
+    const review = session.latest_policy_check.evaluations.find(e => e.target_id === candidate.id ||
+      (e.target_id === 'custom_bounds' && JSON.stringify(e.bounds_utm) === JSON.stringify(candidate.bounds_utm)));
+    if (review) {
+      reviews[candidate.id] = {...session.latest_policy_check, scope: decisionScope(session,[candidate.id]),
+        target_ids: [candidate.id], evaluations: [{...review,target_id:candidate.id}]};
       session.candidate_policy_actions.actions[candidate.id] = actionType;
     }
   }

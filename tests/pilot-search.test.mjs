@@ -12,6 +12,8 @@ import {generatePilotCandidates,adoptPilotCandidate} from '../server/pilot-searc
 import {runAgentTurn} from '../server/project-agent.mjs';
 import {checkPolicyCompliance} from '../server/policy-control.mjs';
 import {analyzeSpatialEquity} from '../server/equity-accessibility.mjs';
+import {candidateDecision} from '../src/candidate-decision.js';
+import {executeSpatialSearchTool,READ_SPATIAL_SEARCH} from '../server/spatial-search-agent.mjs';
 import {pilotSearchIsCurrent} from '../src/pilot-search-state.js';
 import {planningReportIsStale} from '../src/pilot-map.js';
 import {createPlanningProgressArchive} from '../src/planning-workflow.js';
@@ -207,4 +209,71 @@ test('account API persists search and adoption across restart and rejects anothe
     assert.equal(pilotSearchIsCurrent(restored.pilot_searches.at(-1),restored),true);
     assert.equal((await request(`/sessions/${id}`,bob)).status,404);
   }finally{await stop();assert.ok(resolve(directory).startsWith(prefix+sep));await rm(directory,{recursive:true,force:true});}
+});
+
+test('candidate IDs and applicable evidence survive single-action reviews across the workbench, tool and report',async()=>{
+  const {session,run}=fixture();
+  const area=catalog.pilot.temperature_area;
+  await run({type:'set_conditions',fields:{budget_rmb:30000,unit_cost_rmb_per_m2:300}});
+  await run({type:'update_priority',operation:'add',bounds_utm:[412541,3389123,412548,3389132],label:'优先',
+    expected_priority_version:0,expected_area_sha256:area.sha256});
+  const search=minimum=>run({type:'generate_spatial_candidates',review_candidates:true,minimum_area_m2:minimum,expected_area_sha256:area.sha256});
+  const view=await search(40);
+  const decision=candidateDecision(view);
+  const tool=executeSpatialSearchTool(READ_SPATIAL_SEARCH,{},session,catalog);
+  assert.deepEqual(tool.decision,decision);
+  assert.equal(decision.rows.length,3);
+  for(const row of decision.rows){
+    assert.ok(row.policy.evidence_id && row.equity.evidence_id);
+    assert.equal(row.temperature,null);
+    assert.equal(row.search_id,decision.search_id);
+    assert.ok(view.messages.at(-1).content.includes(row.id));
+  }
+  const [a,b]=decision.rows;
+  const policy=checkPolicyCompliance(session,catalog,{candidate_id:a.id,action_type:'tree_planting'});
+  const update=candidateDecision(publicSession(session,catalog));
+  assert.equal(update.rows[0].policy.evidence_id,policy.evidence_id);
+  assert.equal(update.rows[1].policy.evidence_id,b.policy.evidence_id);
+  assert.deepEqual(update.rows[0].equity,a.equity);
+  const newRules={...catalog,policy:{...catalog.policy,sha256:'0'.repeat(64)}};
+  assert.ok(candidateDecision(publicSession(session,newRules)).rows.every(row=>!row.policy && row.equity));
+  await run({type:'export'});
+  const original=session.reports.at(-1).markdown;
+  for(const row of update.rows)assert.ok(original.includes(row.id) && original.includes(row.policy.evidence_id));
+  await run({type:'set_conditions',fields:{budget_rmb:10000}});
+  const empty=await search(40);
+  assert.equal(empty.pilot_searches.at(-1).candidates.length,0);
+  assert.match(empty.messages.at(-1).content,/12000/);
+  const smaller=await search(20);
+  assert.notEqual(smaller.pilot_searches.at(-1).id,decision.search_id);
+  const answer=await runAgentTurn({session,context,catalog,text:'完整对比本轮候选',client:{localPlanning:true}});
+  await run({type:'export'});
+  const current=session.reports.at(-1).markdown.split('## 候选比较与本轮判断')[1];
+  assert.equal(session.reports[0].markdown,original);
+  for(const row of update.rows){
+    assert.ok(!current.includes(row.id));
+    assert.ok(!answer.messages.at(-1).content.includes(row.id));
+  }
+  assert.ok(!session.traces.some(t=>t.tool==='evaluate_pilot_candidate'));
+});
+
+test('a failed policy check preserves coverage, permits export, and retries only the missing review',async()=>{
+  const {session,run}=fixture();
+  await run({type:'set_conditions',fields:{budget_rmb:50000,unit_cost_rmb_per_m2:300}});
+  const action={type:'generate_spatial_candidates',review_candidates:true,minimum_area_m2:153,expected_area_sha256:catalog.pilot.temperature_area.sha256};
+  const broken={...catalog,policy:null};
+  const failed=await runAgentTurn({context,session,catalog:broken,client:{localPlanning:true},planningAction:action});
+  const [row]=candidateDecision(failed).rows;
+  assert.match(row.policyText,/核查失败/);
+  assert.ok(row.equity.evidence_id);
+  const recovered=await run(action);
+  const [blocked]=candidateDecision(recovered).rows;
+  assert.equal(blocked.policy.compliance_status,'prohibited');
+  assert.equal(blocked.equity.evidence_id,row.equity.evidence_id);
+  assert.match(recovered.messages.at(-1).content,/禁止采用/);
+  await assert.rejects(run({type:'adopt_spatial_candidate',search_id:blocked.search_id,candidate_id:blocked.id,expected_current_scenario_id:null}),{code:'policy_conflict_blocked'});
+  await run({type:'export'});
+  assert.ok(session.reports.at(-1).markdown.includes(blocked.id));
+  assert.match(session.reports.at(-1).markdown,/消防.+重叠/);
+  assert.equal(session.pilot_temperature_scenarios?.length??0,0);
 });

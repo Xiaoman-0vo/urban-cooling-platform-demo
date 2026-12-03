@@ -44,6 +44,7 @@ test('manual batch evaluates before adoption, freezes inputs, records each real 
   const decision=candidateDecision(session);
   assert.equal(decision.status,'no_improvement');assert.equal(decision.implementation_recommended,false);
   assert.equal(decision.baseline.added_cost_rmb,0);assert.equal(decision.tradeoff.extra_area_m2,26);
+  assert.ok(decision.rows.every(row=>row.comparisonText === '当前模型无法区分布局'));
   assert.equal(decision.tradeoff.extra_cost_rmb,7800);assert.equal(decision.tradeoff.delta_difference_c,0);
   const workflow=planningWorkflowState({scene:catalog.scene,siteReady:true,session});
   assert.equal(workflow.steps[4].state,'候选已评价');assert.equal(workflow.nextStep.id,'results');
@@ -106,6 +107,7 @@ test('identical model inputs with conflicting outputs stop comparison in decisio
   assert.equal(decision.status,'incomparable');assert.equal(decision.comparable,false);
   assert.equal(decision.baseline,null);assert.equal(decision.tradeoff.delta_difference_c,null);
   assert.match(decision.title,/同.*输入.*不一致/);
+  assert.ok(decision.rows.every(row=>row.comparisonText === decision.title));
   assert.deepEqual(decision.rows.map(row=>row.temperature.predicted_delta_lst_c),[-0.058,-0.020]);
   await run({type:'export'});
   assert.match(session.reports.at(-1).markdown,/同.*输入.*不一致/);

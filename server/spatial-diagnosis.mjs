@@ -1,4 +1,5 @@
 import {evaluationReadiness} from '../src/evaluation-readiness.js';
+import {pilotSearchIsCurrent} from '../src/pilot-search-state.js';
 import {candidateDecision} from '../src/candidate-decision.js';
 
 export const DIAGNOSE_SPATIAL_HOTSPOTS = 'diagnose_spatial_hotspots';
@@ -123,7 +124,7 @@ export function diagnoseSpatialHotspots(session, catalog, args = {}) {
 export function inspectCoolingEvaluation(session) {
   const pilotScenarios = session.pilot_temperature_scenarios || [];
   const latestSearch = session.pilot_searches?.at(-1) || null;
-  const candidateEval = latestSearch?.evaluations?.at(-1) || null;
+  const candidateEval = pilotSearchIsCurrent(latestSearch,session) ? latestSearch.evaluations?.at(-1) : null;
   const readiness = latestSearch && candidateEval
     ? evaluationReadiness(candidateDecision(session))
     : null;
@@ -158,6 +159,9 @@ export function inspectCoolingEvaluation(session) {
     evaluated_scenarios: evaluatedScenarios,
     candidate_evaluation: candidateEval ? {
       id: candidateEval.id,
+      search_id:latestSearch.id,
+      rows:candidateDecision(session).rows.map(row => ({candidate_id:row.id,
+        status:row.comparisonText,predicted_delta_lst_c:row.temperature?.predicted_delta_lst_c ?? null})),
       status: candidateEval.status,
       completed_count: (candidateEval.results || []).filter(r => r.status === 'estimated').length,
       total_count: (candidateEval.results || []).length,

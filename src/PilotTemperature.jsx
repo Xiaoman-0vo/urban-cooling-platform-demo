@@ -51,7 +51,7 @@ export default function PilotTemperature({area,configured,scenarios,planningSess
     const features=[{type:'Feature',geometry:area.geometry,properties:{pilot_display:'temperature_area'}}];
     features.push(...protection.areas.map(a=>({type:'Feature',geometry:a.geometry,properties:{pilot_display:'protection_area',label:a.label}})));
     features.push(...priority.areas.map(a=>({type:'Feature',geometry:a.geometry,properties:{pilot_display:'priority_area',label:a.label}})));
-    if(bounds)features.push({type:'Feature',geometry:pilotBoxGeometry(bounds),properties:{pilot_display:kind==='priority'?'priority_area':kind==='protection'?'protection_area':protectionConflicts(bounds,protection.areas).length?'protection_conflict':'temperature_selection'}});
+    if(bounds)features.push({type:'Feature',geometry:pilotBoxGeometry(bounds),properties:{search_id:details.search_id,candidate_id:details.candidate_id,pilot_display:kind==='priority'?'priority_area':kind==='protection'?'protection_area':protectionConflicts(bounds,protection.areas).length?'protection_conflict':'temperature_selection'}});
     const center=focus?area.geometry.coordinates[0].slice(0,4).reduce(
       ([x,y],[lng,lat])=>[x+lng/4,y+lat/4],[0,0]):null;
     onPreview({type:'FeatureCollection',features},center,21.1,details);

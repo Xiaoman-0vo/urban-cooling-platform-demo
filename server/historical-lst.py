@@ -121,12 +121,27 @@ if __name__ == "__main__":
     parser.add_argument("--experiment", type=Path, required=True)
     parser.add_argument("--grid", required=True)
     parser.add_argument("--date", required=True)
+    parser.add_argument("--check-runtime", action="store_true")
     parser.add_argument("--pilot", type=Path, metavar="PROJECT", help="Run the offline A/B raster experiment")
     parser.add_argument("--scenario-bounds", type=int, nargs=4)
     parser.add_argument("--temperature-area", type=Path)
     parser.add_argument("--temperature-area-sha256")
     args = parser.parse_args()
-    if args.pilot:
+    if args.check_runtime:
+        import sklearn
+
+        if sklearn.__version__ != "1.7.2":
+            parser.error("Registered V3 requires scikit-learn 1.7.2")
+        case = load_case(args.experiment, args.grid, args.date)
+        if case is None:
+            parser.error("Registered validation sample is missing")
+        from fit_tabular_v2 import predict_grid
+
+        if not callable(predict_grid):
+            parser.error("Missing predictor")
+        print(json.dumps({"status": "ready", "model_sha256": MODEL_SHA256,
+                          "dataset_sha256": MANIFEST_SHA256, "sklearn": sklearn.__version__}))
+    elif args.pilot:
         case = load_case(args.experiment, args.grid, args.date)
         if case is None:
             parser.error("Pilot comparison needs a registered historical sample")

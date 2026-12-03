@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {AgentError} from './agent-tools.mjs';
 import {decisionScope} from './decision-evidence.mjs';
 import {currentPilotProtection} from '../src/protected-areas.js';
@@ -123,7 +124,8 @@ export function analyzeSpatialEquity(session, catalog, args = {}) {
     const batch = args.search_id
       ? (session.pilot_searches || []).find(b => b.id === args.search_id)
       : session.pilot_searches?.at(-1);
-    if (batch?.candidates?.length) {
+    if (args.search_id && !batch) throw new AgentError('unknown_search','未找到指定候选批次。',404);
+    if (batch) {
       for (const c of batch.candidates) {
         candidates.push({
           id: c.id,
@@ -192,6 +194,8 @@ export function analyzeSpatialEquity(session, catalog, args = {}) {
   }
 
   const result = {
+    evidence_id:randomUUID(),
+    search_id: args.search_id ?? (candidates.some(c => c.kind === 'spatial_search_candidate') ? session.pilot_searches.at(-1).id : null),
     status: candidateRows.length ? 'spatial_equity_evaluated' : 'baseline_equity_only',
     site_id: siteId,
     equity_scope: 'spatial_equity_only',
@@ -227,7 +231,13 @@ export function analyzeSpatialEquity(session, catalog, args = {}) {
   };
 
   const targetIds = candidateRows.map(c => c.id);
+  const previous = session.latest_equity_analysis;
+  if (previous?.source_search_id) {
+    const history = session.candidate_equity_reviews ??= {};
+    history[previous.source_search_id] ??= previous;
+  }
   session.latest_equity_analysis = {
+    evidence_id:result.evidence_id,
     scope: decisionScope(session,targetIds),
     target_ids: targetIds,
     source_search_id: args.search_id ?? (candidates.some(c => c.kind === 'spatial_search_candidate') ? session.pilot_searches.at(-1).id : null),
@@ -239,6 +249,10 @@ export function analyzeSpatialEquity(session, catalog, args = {}) {
     trade_offs: tradeOffs,
     candidate_distribution: candidateRows,
   };
+  if (result.search_id) {
+    const history = session.candidate_equity_reviews ??= {};
+    history[result.search_id] = session.latest_equity_analysis;
+  }
   session.decision_evidence_revision = (session.decision_evidence_revision ?? 0) + 1;
   return result;
 }

@@ -1,3 +1,5 @@
+import {currentCandidateReviews} from './decision-evidence.mjs';
+import {candidateDecision} from '../src/candidate-decision.js';
 import {AgentError} from './agent-tools.mjs';
 import {GENERATE_PILOT_CANDIDATES,generatePilotCandidates} from './pilot-search.mjs';
 import {pilotSearchIsCurrent,SEARCH_STRATEGIES} from '../src/pilot-search-state.js';
@@ -36,7 +38,8 @@ export function executeSpatialSearchTool(name,args,session,catalog) {
     if(!batch)return {status:'needs_inputs',message:'尚未生成空间候选。请登记预算、单价并明确最低改造面积。'};
     if(!pilotSearchIsCurrent(batch,session,catalog.pilot.temperature_area))return {status:'stale_spatial_candidates',
       message:'旧搜索已过期，不能作为当前推荐；请明确最低面积后按当前条件重新生成。',search_id:batch.id};
-    return {status:batch.feasible_count?'spatial_candidates_current':'no_feasible_candidates',batch:structuredClone(batch)};
+    return {status:batch.feasible_count?'spatial_candidates_current':'no_feasible_candidates',batch:structuredClone(batch),
+      decision:candidateDecision(session,catalog.pilot.temperature_area,currentCandidateReviews(session,catalog))};
   }
   if(name!==GENERATE_PILOT_CANDIDATES)throw new AgentError('unknown_tool','未登记的空间搜索工具。');
   const request=spatialSearchRequest(original);

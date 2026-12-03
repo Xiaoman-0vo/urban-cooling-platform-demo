@@ -102,7 +102,8 @@ export function adoptPilotCandidate(session,area,args,catalog) {
   const previous = session.latest_policy_check;
   const matches = previous?.evaluations?.some(item => item.target_id === candidate.id ||
     JSON.stringify(item.bounds_utm) === JSON.stringify(b));
-  const action = args.action_type ?? session.candidate_policy_actions?.actions[candidate.id] ?? (matches ? previous.action_type : 'ground_greening');
+  const associatedAction = session.candidate_policy_actions?.search_id === batch.id ? session.candidate_policy_actions.actions[candidate.id] : null;
+  const action = args.action_type ?? associatedAction ?? (matches ? previous.action_type : 'ground_greening');
   const policy = checkPolicyCompliance(session, catalog, {candidate_id:candidate.id, action_type:action});
   const review = policy.evaluations[0];
   if (review.prohibited_conflicts.length) {

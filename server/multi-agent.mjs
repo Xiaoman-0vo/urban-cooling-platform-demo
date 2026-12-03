@@ -23,15 +23,39 @@ import {QUERY_POLICY_CLAUSES,CHECK_POLICY_COMPLIANCE,queryPolicyClauses,checkPol
 import {ANALYZE_SPATIAL_EQUITY,ASSESS_COOLING_ACCESSIBILITY,analyzeSpatialEquity,assessCoolingAccessibility} from './equity-accessibility.mjs';
 import {DIAGNOSE_SPATIAL_HOTSPOTS,INSPECT_COOLING_EVALUATION,diagnoseSpatialHotspots,inspectCoolingEvaluation} from './spatial-diagnosis.mjs';
 import {MATCH_HEAT_PERCEPTION_PLACES,matchHeatPerceptionPlaces} from './heat-perception-match.mjs';
-import {evidenceIsCurrent} from './decision-evidence.mjs';
+import {candidateDecision,candidateComparisonSummary} from '../src/candidate-decision.js';
+import {currentCandidateReviews,evidenceIsCurrent} from './decision-evidence.mjs';
+
+function currentComparison(session,catalog) {
+  const decision = candidateDecision(session,session.pilot?.temperature_area,currentCandidateReviews(session,catalog));
+  return {search_id:decision.search_id,status:decision.status,detail:decision.detail,baseline:decision.baseline,
+    rows:decision.status === 'stale' ? [] : decision.rows.map(row => ({
+      candidate_id:row.id,label:row.label,area_m2:row.area_m2,cost_rmb:row.cost_rmb,strategies:row.strategies,
+      policy:row.policyText,prohibited:row.policy?.compliance_status === 'prohibited',policy_sha256:row.policy?.policy_sha256,
+      policy_evidence_id:row.policy?.evidence_id,equity_evidence_id:row.equity?.evidence_id,
+      pending:row.pending,boundary_source:row.boundaryNote,coverage:row.coverageText,temperature:row.comparisonText,
+      predicted_delta_lst_c:row.temperature?.predicted_delta_lst_c ?? null,evaluation_id:row.evaluationId,
+    })),tradeoffs:candidateComparisonSummary(decision)};
+}
+
+function comparisonReply(comparison) {
+  if (!comparison.rows.length) return comparison.detail;
+  const describe = row => `${row.label}（${row.candidate_id}）· ${row.cost_rmb} 元 · 优先区：${row.coverage} · ${row.policy}${row.boundary_source ? '（'+row.boundary_source+'）' : ''}。温度：${row.temperature}。${row.pending.length ? '待核：'+row.pending.join('、')+'。' : ''}`;
+  const blocked = comparison.rows.filter(row => row.prohibited);
+  return [`候选批次 ${comparison.search_id}。现状参考新增投入 0 元，模型基线${comparison.baseline ? comparison.baseline.baseline_lst_c+'℃' : '待取得可比结果'}。`,
+    ...comparison.rows.filter(row => !row.prohibited).map(describe),
+    ...comparison.tradeoffs,...(blocked.length ? ['禁止采用（保留地图定位）：',...blocked.map(describe)] : [])].join('\n\n');
+}
 
 function stateSnapshot(session,catalog) {
+  const comparison = session.pilot_searches?.length ? currentComparison(session,catalog) : null;
   return {context:session.context,goal:session.goal,baseline:session.baseline,
     ...(session.pilot?{pilot:{id:session.pilot.id,review_status:session.pilot.review_status,
       candidates:session.pilot.candidates.map(({id,area_m2})=>({id,area_m2}))}}:{}),
     protection:currentPilotProtection(session),priority:currentPilotPriority(session),priority_comparison:session.pilot?priorityComparison(session):null,
     ...(evidenceIsCurrent(session.latest_policy_check,session,catalog)?{latest_policy_check:session.latest_policy_check}:{}),
-    ...(evidenceIsCurrent(session.latest_equity_analysis,session,catalog)?{latest_equity_analysis:{status:session.latest_equity_analysis.status,goal_version:session.latest_equity_analysis.goal_version,trade_offs:session.latest_equity_analysis.trade_offs}}:{}),
+    ...(evidenceIsCurrent(session.latest_equity_analysis,session,catalog)?{latest_equity_analysis:{status:session.latest_equity_analysis.status,goal_version:session.latest_equity_analysis.goal_version,trade_offs:session.latest_equity_analysis.source_search_id ? comparison?.tradeoffs : session.latest_equity_analysis.trade_offs}}:{}),
+    candidate_comparison:comparison,
     latest_spatial_search:session.pilot_searches?.length?{id:session.pilot_searches.at(-1).id,is_current:pilotSearchIsCurrent(session.pilot_searches.at(-1),session),
       goal_version:session.pilot_searches.at(-1).scope.goal_version,minimum_area_m2:session.pilot_searches.at(-1).scope.minimum_area_m2,
       feasible_count:session.pilot_searches.at(-1).feasible_count,
@@ -107,7 +131,13 @@ export async function runCollaborativeTurn({session,context,text,planningAction,
     executionKind});
   if(historicalRequest||localSnapshot||snapshotOnly||temperatureAction)root.depends_on_goal=false;
   root.budget=budget;
-  const checkpoint=async()=>{session.event_version++;await onProgress();};
+  // Parallel specialists share one persisted session and its pending file.
+  let pendingSave = Promise.resolve();
+  const checkpoint = () => {
+    session.event_version++;
+    pendingSave = pendingSave.then(() => onProgress(), () => onProgress());
+    return pendingSave;
+  };
   const callTool=(name,args)=>{
     if(name===READ_SPATIAL_SEARCH)return executeSpatialSearchTool(name,args,session,catalog);
     if(name===GENERATE_PILOT_CANDIDATES)return generatePilotCandidates(session,catalog.pilot.temperature_area,args);
@@ -192,6 +222,10 @@ export async function runCollaborativeTurn({session,context,text,planningAction,
     try {
       if(snapshotAudit){
         await readHeatSnapshot(child);
+      }else if(pilotTargets && !pilotTargets.length && session.pilot_searches?.length){
+        const inspection = await runProgramTool(child,INSPECT_COOLING_EVALUATION,{});
+        completeTask(session,child,inspection.readiness?.detail || inspection.note,'system');
+        pilotEvaluations.set(pilotKey,child.result);
       }else if(pilotTargets){
         await runProgramTool(child,'compare_scenario_options',{});
         const statuses=[];
@@ -232,6 +266,67 @@ export async function runCollaborativeTurn({session,context,text,planningAction,
     appendTrace(session,{runId,task:parent,tool,args,result});
     await checkpoint();
     return result;
+  }
+
+  const fullComparison = spatialSearch && !manual && text.split(/[，,。；;！!\n]/).some(clause =>
+    !/不必|不要|不用|无需|只(?:想|看|比较)|仅/.test(clause) &&
+    /(?:综合|完整|全面).{0,8}(?:比较|对比|比选)|(?:比较|对比|比选).{0,8}(?:本批|本轮|这批|这些|全部|所有)?(?:候选|方案)|(?:候选|方案).{0,5}(?:综合比较|完整对比)|政策.{0,10}公平|公平.{0,10}政策/.test(clause));
+  async function specialist(roleId,instruction,work) {
+    consumeBudget(budget,'delegations');
+    const child = createTask(session,{runId,parentTaskId:root.id,role:AGENT_ROLES[roleId],instruction,executionKind:'local_planning'});
+    try {
+      const result = await work(child);
+      completeTask(session,child,instruction,'system');
+      return result;
+    } catch (error) {
+      failTask(session,child,turnError(error,signal),{cancelled:signal?.aborted});
+      throw error;
+    }
+  }
+
+  let reviewedBatch;
+  async function reviewBatch(batch, action) {
+    if (!batch?.candidates.length || reviewedBatch === batch.id || !pilotSearchIsCurrent(batch,session)) return;
+    reviewedBatch = batch.id;
+    const reviews = currentCandidateReviews(session,catalog);
+    const actions = session.candidate_policy_actions?.search_id === batch.id ? session.candidate_policy_actions.actions : {};
+    const missing = batch.candidates.filter(c => !reviews[c.id]?.policy ||
+      reviews[c.id].policy.action_type !== (action || actions[c.id] || 'ground_greening'));
+    if (action && missing.length) {
+      if (session.candidate_policy_actions?.search_id !== batch.id) session.candidate_policy_actions = {search_id:batch.id,actions:{}};
+      for (const c of missing) session.candidate_policy_actions.actions[c.id] = action;
+    }
+    const errors = session.candidate_review_errors ??= {};
+    const columns = errors[batch.id] ??= {};
+    const checks = [];
+    if (missing.length) checks.push(['policy', () => specialist('policy_control','核查本批候选的改造动作与管控边界',async child => {
+      const getAction = c => action || actions[c.id] || 'ground_greening';
+      if (missing.length === batch.candidates.length && missing.every(c => getAction(c) === getAction(missing[0]))) {
+        await runProgramTool(child,CHECK_POLICY_COMPLIANCE,{action_type:getAction(missing[0])});
+      } else {
+        for (const c of missing) await runProgramTool(child,CHECK_POLICY_COMPLIANCE,{candidate_id:c.id,action_type:getAction(c)});
+      }
+    })]);
+    if (batch.candidates.some(c => !reviews[c.id]?.equity)) checks.push(['equity', () => specialist('equity_accessibility','比较本批候选的覆盖和单位投入', child =>
+      runProgramTool(child,ANALYZE_SPATIAL_EQUITY,{search_id:batch.id}))]);
+    const results = await Promise.allSettled(checks.map(([,run]) => run()));
+    for (const [i,result] of results.entries()) {
+      const column = checks[i][0];
+      if (result.status === 'fulfilled') { delete columns[column]; continue; }
+      if (signal?.aborted || result.reason?.code === 'run_budget_exceeded') throw result.reason;
+      columns[column] = `${column === 'policy' ? '政策核查' : '空间覆盖分析'}失败：${turnError(result.reason,signal).message}`;
+      session.decision_evidence_revision = (session.decision_evidence_revision ?? 0) + 1;
+    }
+  }
+
+  async function reviewCurrentComparison() {
+    if (!fullComparison) return null;
+    const read = executeSpatialSearchTool(READ_SPATIAL_SEARCH,{},session,catalog);
+    if (!read.batch) return null;
+    const request = spatialSearchRequest(text);
+    if (request.requested && !session.traces.some(t => t.turn_id === runId && t.tool === GENERATE_PILOT_CANDIDATES && t.result.batch?.id === read.batch.id)) return null;
+    await reviewBatch(read.batch);
+    return currentComparison(session,catalog);
   }
 
   async function ensurePilotCheck(parent) {
@@ -275,9 +370,14 @@ export async function runCollaborativeTurn({session,context,text,planningAction,
       grounded=await readHeatSnapshot(audit);
     }else if(manual||client.localPlanning){
       if(manual?.type==='generate_spatial_candidates'){
-        const {batch}=await runProgramTool(root,GENERATE_PILOT_CANDIDATES,manual.args);
+        const generate = task => runProgramTool(task,GENERATE_PILOT_CANDIDATES,manual.args);
+        const {batch} = manual.review_candidates ? await specialist('plan_exploration','生成或复用当前条件的空间候选',generate) : await generate(root);
         grounded=batch.feasible_count?`按当前条件检查 ${batch.scanned_count} 个矩形，${batch.feasible_count} 个满足约束，整理为 ${batch.candidates.length} 个不同候选。请先手动评价本轮候选，对照费用与效果后再决定采用。`:
           batch.notes.join(' ');
+        if (manual.review_candidates) {
+          await reviewBatch(batch,manual.action_type);
+          grounded = comparisonReply(currentComparison(session,catalog));
+        }
       }else if(manual?.type==='evaluate_spatial_candidates'){
         const {evaluation}=await runProgramTool(root,EVALUATE_PILOT_CANDIDATES,manual.args);
         const completed=evaluation.results.filter(row=>row.status==='estimated').length;
@@ -313,6 +413,10 @@ export async function runCollaborativeTurn({session,context,text,planningAction,
       }else if(manual?.type==='export'){
         await runProgramTool(root,'export_planning_report',{});
         grounded='已生成讨论记录，可下载查看各版方案及已完成的试算。';
+      }else if(fullComparison){
+        const read = await specialist('plan_exploration','读取当前候选批次',task => runProgramTool(task,READ_SPATIAL_SEARCH,{}));
+        const comparison = await reviewCurrentComparison();
+        grounded = comparison ? comparisonReply(comparison) : read.message || '请先在工作台按当前条件生成候选。';
       }else{
         grounded=useTeamMcp?'团队 MCP 的对话查询需要启用语言模型。连接状态可在 MCP 工具设置中检查。':
           '本地试用支持查询历史地表温度。保存预算、单价和生成空间候选请打开落图试点的「目标与草案」；自然语言委派搜索需先连接 Qwen 等对话模型。';
@@ -320,14 +424,16 @@ export async function runCollaborativeTurn({session,context,text,planningAction,
     }else{
       const result=await runRoleLoop({session,runId,task:root,role:coordinator,tools:roleTools('coordinator',{spatialSearch}),messages,client,budget,
         execute:async(name,args,parent)=>{
-          if(name==='export_planning_report')await ensurePilotCheck(parent);
+          if(name==='export_planning_report'){await ensurePilotCheck(parent);await reviewCurrentComparison();}
           return DELEGATION_ROLES[name]?delegate(name,args,parent):callModelTool(name,args);
         },checkpoint,signal,maxRounds,beforeAnswer:snapshotOnly?ensureHeatSnapshot:ensurePilotCheck});
       modelAnswer=result.answer;
       if(spatialSearch&&spatialSearchRequest(text).related&&!spatialSearchRequest(text).requested&&
         !session.traces.some(trace=>trace.turn_id===runId&&[READ_SPATIAL_SEARCH,GENERATE_PILOT_CANDIDATES].includes(trace.tool)))
         await runProgramTool(root,READ_SPATIAL_SEARCH,{});
-      if(snapshotTask?.result)grounded=snapshotTask.result.error?.message||snapshotTask.result.summary;
+      const comparison = await reviewCurrentComparison();
+      if(comparison)grounded=comparisonReply(comparison);
+      else if(snapshotTask?.result)grounded=snapshotTask.result.error?.message||snapshotTask.result.summary;
       else grounded=spatialSearchTurnReply(session,runId,text)||summarizePilotTurn(session,runId,text);
     }
     signal?.throwIfAborted();

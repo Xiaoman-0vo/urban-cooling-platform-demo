@@ -9,10 +9,10 @@ import {currentPilotPriority,priorityComparison,priorityMarkdown} from '../src/p
 import {pilotSearchMarkdown,pilotSearchIsCurrent} from '../src/pilot-search-state.js';
 import {goalValueMentioned,predictionRequested,pilotPredictionRequested} from './goal-evidence.mjs';
 import {loadPlanningPilot,pilotOptions} from './planning-pilot.mjs';
-import {candidateDecisionMarkdown} from '../src/candidate-decision.js';
+import {candidateDecision,candidateDecisionMarkdown} from '../src/candidate-decision.js';
 import {candidateEvaluationId} from '../src/candidate-evaluation-state.js';
 import {loadPolicyCatalog} from './policy-control.mjs';
-import {evidenceIsCurrent} from './decision-evidence.mjs';
+import {currentCandidateReviews,evidenceIsCurrent} from './decision-evidence.mjs';
 
 export class AgentError extends Error {
   constructor(code, message, status = 400) { super(message); this.code = code; this.status = status; }
@@ -184,15 +184,18 @@ function generateScenarios(session) {
     note:'仅配置目标，位置未落实；不能按面积大小直接排序降温、热舒适或公平收益。'};
 }
 
-function compareScenarios(session) {
+function compareScenarios(session,catalog) {
   const current = session.scenarios.filter(scenario => scenario.goal_version === session.goal.version&&!protectionVersionChanged(scenario,session));
+  const batch = session.pilot_searches?.at(-1);
+  const fresh = batch && pilotSearchIsCurrent(batch,session);
   return {status:current.length?'comparison_ready':'no_current_options', goal_version:session.goal.version,
-    scenarios:clone(current), ...(session.pilot?{priority_comparison:priorityComparison(session),spatial_search:session.pilot_searches?.length?{...clone(session.pilot_searches.at(-1)),is_current:pilotSearchIsCurrent(session.pilot_searches.at(-1),session)}:null}:{}), stale_scenario_count:session.scenarios.length-current.length,
+    scenarios:clone(current), ...(session.pilot?{priority_comparison:priorityComparison(session),spatial_search:batch ? (fresh ? {...clone(batch),is_current:true} : {id:batch.id,is_current:false}) : null,
+      candidate_decision:fresh ? candidateDecision(session,session.pilot.temperature_area,currentCandidateReviews(session,catalog)) : null}:{}), stale_scenario_count:session.scenarios.length-current.length,
     comparison_scope:session.pilot?'按两块候选范围核算面积与假设建设费。超预算或超声明面积者保留原形并标明。':'仅比较用户声明条件下的新增面积和假设建设费；未计养护费，不能评价降温排名。'};
 }
 
 function makeReport(session, catalog) {
-  const comparison = compareScenarios(session);
+  const comparison = compareScenarios(session,catalog);
   const id = randomUUID();
   const facts = gridContext(catalog, session.context.site_id);
   const lines = ['# UrbanCool AI 规划讨论记录','',`场地：${session.context.site_id}`,`目标草案版本：${session.goal.version}`,
@@ -223,7 +226,7 @@ function makeReport(session, catalog) {
     ...(protection.areas.length?[]:['本版未设置用户保留区；不表示现场保护条件已核查。']));
   if(session.pilot)lines.push(...priorityMarkdown(session));
   if(session.pilot)lines.push(...pilotSearchMarkdown(session));
-  if(session.pilot)lines.push(...candidateDecisionMarkdown(session));
+  if(session.pilot)lines.push(...candidateDecisionMarkdown(session,currentCandidateReviews(session,catalog)));
   const history=[];
   const policy=session.latest_policy_check, equity=session.latest_equity_analysis;
   if(policy && !evidenceIsCurrent(policy,session,catalog)){
@@ -239,7 +242,7 @@ function makeReport(session, catalog) {
     history.push(`- 公平性分析：目标 v${equity.goal_version}，优先区 v${equity.priority_version}。`,...equity.trade_offs.map(t=>`  - ${t}`));
   }else if(equity)lines.push('', '## 空间公平性与可达性分析摘要',
     `- 状态：${equity.status}；目标版本 v${equity.goal_version}；优先区版本 v${equity.priority_version}`,
-    ...equity.trade_offs.map(t=>`- ${t}`),
+    ...(equity.source_search_id ? ['- 本批候选的空间覆盖与投入取舍见逐候选比较表。'] : equity.trade_offs.map(t=>`- ${t}`)),
     '- 空间公平与人口加权公平分开表述；缺失逐格人口与出入口数据时不虚构受益人数。');
   if(history.length)lines.push('', '## 历史核查记录（仅供版本对照）',...history);
   const report = {id, goal_version:session.goal.version,decision_evidence_revision:session.decision_evidence_revision??0, ...temperatureReportScope(session.pilot_temperature_scenarios,currentPilotProtection(session).version,currentPilotPriority(session).version,session.pilot_searches?.at(-1)?.id??null),
@@ -279,7 +282,7 @@ export function executeTool(name, args, session, catalog) {
     references:['public/data/scene.json#tables.micro_missing_inputs','README.md#模型服务另行整理的范围']};
   if (name === 'set_planning_goal') return setGoal(session,args,catalog);
   if (name === 'generate_scenario_options') return generateScenarios(session);
-  if (name === 'compare_scenario_options') return compareScenarios(session);
+  if (name === 'compare_scenario_options') return compareScenarios(session,catalog);
   if (name === 'request_temperature_prediction') {
     const original=session.messages.filter(m=>m.role==='user').at(-1)?.content || '';
     if (!(session.pilot?pilotPredictionRequested(original):predictionRequested(original)))
@@ -303,6 +306,7 @@ export function publicSession(session,catalog) {
   return {id:session.id, revision:session.revision,event_version:session.event_version || 0,active_run_id:session.active_run_id || null,
     decision_evidence_revision:session.decision_evidence_revision??0,
     policy_sha256:catalog?.policy?.sha256,
+    candidate_reviews:clone(currentCandidateReviews(session,catalog)),
     candidate_policy_actions:clone(session.candidate_policy_actions),
     tasks:publicTasks(session),context:clone(session.context), baseline:clone(session.baseline),
     ...(session.pilot?{pilot:clone(session.pilot),pilot_temperature_scenarios:clone(session.pilot_temperature_scenarios??[]),pilot_protection_versions:clone(session.pilot_protection_versions??[]),pilot_priority_versions:clone(session.pilot_priority_versions??[]),pilot_searches:clone(session.pilot_searches??[])}:{}),
