@@ -1,0 +1,5 @@
+# 本包实测环境：Python 3.10.11 / Windows 11 x64。
+# 模型 joblib 由 scikit-learn 1.7.2 序列化，建议保持该版本以避免反序列化告警。
+numpy==2.2.6
+scikit-learn==1.7.2
+joblib==1.5.2

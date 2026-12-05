@@ -1,0 +1,13 @@
+# 本机运行配置与凭据一律不进入仓库
+.env
+.env.*
+!.env.example
+.runtime/
+*.sqlite
+*.sqlite3
+*.key
+*.pem
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db

@@ -1,0 +1,27 @@
+{
+  "algorithm": "Ridge alpha 10, land features, same-day reference median offset",
+  "dataset": "chengdu-observed-lst-multiscene-v3",
+  "split_sha256": {
+    "train": "11f9136fdd0edf14300e743df6039f437acb22dba072672f673f520ccbb83df5",
+    "validation": "397de6dce8bcd1416df31c1790917db5d0eddcb42546902c4c459695491b48a1",
+    "test": "1e77970fbbbad0424b29ee7523a6236e50af38f7de43bfee576302e6127461cd"
+  },
+  "test": {
+    "unseen_area": {
+      "n": 5924,
+      "mae_c": 1.7951142215377212,
+      "rmse_c": 2.3485145757010053,
+      "bias_c": -0.01876484663893793,
+      "r2": 0.8936181290063312,
+      "mean_date_mae_c": 1.784471663010894
+    },
+    "unseen_date": {
+      "n": 6955,
+      "mae_c": 1.2235176023990355,
+      "rmse_c": 1.5869644630225292,
+      "bias_c": -0.545228619686088,
+      "r2": 0.8289134239644865,
+      "mean_date_mae_c": 1.2497441967055423
+    }
+  }
+}
