@@ -1,0 +1,4 @@
+# 统一 LF 换行，保证 CHECKSUMS.sha256 在 Windows/macOS/Linux 上一致。
+* text=auto eol=lf
+*.joblib binary
+*.safetensors binary

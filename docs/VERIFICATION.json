@@ -21,8 +21,8 @@
   "checks": {
     "checksums": {
       "status": "pass",
-      "files": 17,
-      "note": "CHECKSUMS.sha256 覆盖除自身外的全部随包文件"
+      "files": 18,
+      "note": "CHECKSUMS.sha256 覆盖除自身外的全部随包文件；.gitattributes 强制 LF 换行，避免 Windows 克隆时 CRLF 改变哈希"
     },
     "contract": {
       "status": "pass",

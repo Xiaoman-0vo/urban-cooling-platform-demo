@@ -20,6 +20,7 @@
 | `tools/estimate.py` | — | 独立命令行推理，带哈希门控 |
 | `tools/verify.py` | — | 包完整性与实测指标校验 |
 | `CHECKSUMS.sha256` | — | 全部随包文件的 SHA-256 |
+| `.gitattributes` | — | 强制 LF 换行，保证各平台哈希一致 |
 | `docs/MODEL_CARD.md` | — | 模型、指标与边界说明 |
 | `docs/VERIFICATION.json` | — | 本机实测记录（机器可读） |
 
