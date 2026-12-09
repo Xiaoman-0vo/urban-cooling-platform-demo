@@ -2,3 +2,8 @@
 *.cmd text eol=crlf
 *.json -text
 *.geojson -text
+# Source bytes and verification records: keep the stored bytes exactly, no line-ending conversion.
+evidence/** -text
+verification/** -text
+datasets/** -text
+public/data/** -text
