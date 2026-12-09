@@ -54,7 +54,7 @@ export default function PlanningWorkflow({open,view='path',onViewChange,accountI
     finally{setExporting(false);}
   }
   return <aside className={`planning-workflow ${view==='results'?'results-view':'path-view'}`} aria-label="项目规划流程" aria-busy={loading}>
-    <header><div><small>URBANCOOL / PLANNING</small><h2>{view==='results'?'方案比较与成果':'项目规划'}</h2></div><button type="button" aria-label="关闭规划流程" onClick={onClose}><X size={20}/></button></header>
+    <header><div><h2>{view==='results'?'方案比较与成果':'项目规划'}</h2></div><button type="button" aria-label="关闭规划流程" onClick={onClose}><X size={20}/></button></header>
     {/* The masthead's 规划流程 / 方案与成果 switch between the two views, so the panel does not repeat them. */}
     <p className="workflow-scope"><MapTrifold size={16}/>{siteReady?`成都示范区 · ${scene.site_id}`:'先选择研究场地'}
       <button type="button" className="workflow-refresh" disabled={loading||exporting} onClick={()=>setRevision(value=>value+1)} aria-label="重新读取规划进度" data-tip="重新读取规划进度"><ArrowClockwise size={15}/></button></p>

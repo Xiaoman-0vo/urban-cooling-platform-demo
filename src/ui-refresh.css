@@ -1,10 +1,5 @@
 /* UI refresh. Loaded after styles.css so these rules win over the older ones. */
 
-/* ---- Batch 1: map tools in groups ---- */
-.map-tools{gap:0}
-.map-tools .tool-group{display:flex;flex-direction:column;gap:8px}
-.map-tools .tool-group+.tool-group{margin-top:12px;padding-top:12px;border-top:1px solid rgba(110,170,190,.3)}
-
 /* Visible tooltip that mirrors the button's accessible name */
 [data-tip]{position:relative}
 [data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;z-index:30;pointer-events:none;white-space:nowrap;padding:6px 10px;border:1px solid #3b6b7c;border-radius:6px;background:#06202b;color:#e3f3f8;font-size:12px;font-weight:400;line-height:1.4;letter-spacing:0;text-transform:none;box-shadow:0 6px 18px rgba(0,10,16,.5)}
@@ -116,37 +111,121 @@
 .workflow-next{border-color:#2f6479;background:linear-gradient(130deg,#0f3242,#0c2733)}
 .workflow-next>span{color:#8fd3ea}
 
-/* Keep the site name card beside (not under) an open left planning panel */
+/* ---- Batch 4: calmer layout ---- */
+:root{--uc-header-h:64px;--uc-panel-bg:rgba(6,24,34,.95);--uc-panel-solid:#061922;--uc-panel-border:rgba(120,180,205,.18);--uc-panel-radius:12px;--uc-panel-shadow:0 12px 32px rgba(0,8,14,.4)}
+
+/* One panel surface everywhere */
+.entry-dock,.detail-drawer,.site-location,.site-top .layer-rail,.planning-workflow,.file-menu-list,.map-options-menu,.map-legend .legend-items{background:var(--uc-panel-bg);border:1px solid var(--uc-panel-border);border-radius:var(--uc-panel-radius);box-shadow:var(--uc-panel-shadow)}
+.detail-drawer .drawer-heading{background:var(--uc-panel-solid);border-bottom-color:var(--uc-panel-border)}
+.detail-drawer h2{font-size:20px;line-height:1.45;margin-bottom:10px}
+.detail-drawer h3{font-size:14px;color:#d3e7ee}
+.stat-rows>div,.scope-rows>div{font-size:13px;border-bottom-color:rgba(120,180,205,.13)}
+
+/* Slimmer masthead (desktop); everything below moves up with it */
 @media(min-width:701px){
-  .workspace:has(.planning-workflow) .layer-rail{display:none}
-  .workspace:has(.planning-workflow.path-view) .site-location{left:416px;max-width:calc(100% - 416px - 90px)}
-  .workspace:has(.planning-workflow.results-view) .site-location{left:480px;max-width:calc(100% - 480px - 90px)}
+  .masthead{height:var(--uc-header-h);padding:0 24px;background:rgba(4,19,28,.97);border-bottom-color:rgba(120,180,205,.13)}
+  .brand{gap:12px}
+  .brand>svg{width:28px;height:28px}
+  .brand span{font-size:20px;letter-spacing:.5px}
+  .brand small{margin-top:2px;letter-spacing:.5px}
+  .header-actions select{padding:6px 8px;font-size:14px}
+  .map-tools,.toast{top:calc(var(--uc-header-h) + 16px)}
+  .detail-drawer{top:calc(var(--uc-header-h) + 16px);bottom:24px}
+  .region .detail-drawer{top:calc(var(--uc-header-h) + 16px);bottom:230px}
+  .planning-workflow,.planning-workflow.results-view{top:calc(var(--uc-header-h) + 16px);bottom:58px}
+}
+@media(min-width:801px){.agent-panel{top:calc(var(--uc-header-h) + 12px)}}
+@media(min-width:901px){.planning-workbench.agent-panel{top:calc(var(--uc-header-h) + 12px)}}
+
+/* Map tools: zoom, north, (pause while orbiting), and one options menu */
+.map-tools{right:20px;gap:8px;align-items:flex-end}
+.map-tools button{width:40px;height:40px;border-radius:10px;border:1px solid var(--uc-panel-border);background:var(--uc-panel-bg);color:#b5d8e4;box-shadow:var(--uc-panel-shadow)}
+.map-tools button:hover{background:#12384a;border-color:#4c99b3}
+.map-tools button.on{color:#e8fbff;border-color:var(--uc-selected-border);background:var(--uc-selected-bg)}
+.map-tools .zoom-pill{display:flex;flex-direction:column;border-radius:10px;box-shadow:var(--uc-panel-shadow)}
+.map-tools .zoom-pill button{box-shadow:none}
+.map-tools .zoom-pill button:first-child{border-radius:10px 10px 0 0;border-bottom:0}
+.map-tools .zoom-pill button:last-child{border-radius:0 0 10px 10px}
+.map-options{position:relative}
+.map-options-menu{position:absolute;z-index:40;top:0;right:calc(100% + 10px);display:grid;gap:2px;width:240px;padding:8px}
+.map-options-menu p{margin:8px 8px 4px;font-size:12px;color:var(--muted)}
+.map-options-menu p:first-child{margin-top:2px}
+.map-tools .map-options-menu button{width:100%;height:auto;justify-content:flex-start;gap:10px;padding:9px 10px;border:0;border-radius:7px;background:transparent;box-shadow:none;color:#d6ecf2;font-size:13px;text-align:left;white-space:nowrap}
+.map-tools .map-options-menu button:hover{background:#15394a}
+.map-tools .map-options-menu button[aria-current=true]{background:var(--uc-selected-bg)}
+.map-options-menu button small{font-size:12px;color:var(--muted)}
+.map-options-menu button i{margin-left:auto;flex:none;position:relative;width:30px;height:17px;border-radius:9px;background:#2a4653;transition:background .15s}
+.map-options-menu button i::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#9db7c2;transition:transform .15s}
+.map-options-menu button[aria-checked=true] i{background:var(--uc-primary)}
+.map-options-menu button[aria-checked=true] i::after{transform:translateX(13px);background:#fff}
+
+/* Region dock: one compact card; the old hero card's links live in its footer */
+@media(min-width:701px){
+  .entry-dock{bottom:58px;width:min(900px,calc(100% - 160px));padding:18px 22px 14px}
+  .dock-title{gap:12px;align-items:center}
+  .dock-title>svg{width:22px;height:22px;flex:none}
+  .dock-title h2{font-size:17px;font-weight:600;letter-spacing:.3px}
+  .dock-title p{font-size:12px;margin-top:3px}
+  .dock-controls{margin-top:14px;gap:10px}
+  .location-field{height:44px}
+  .dock-controls>.secondary{min-height:44px;padding:0 14px;font-size:13px}
+  .dock-controls>.primary{min-height:44px;padding:0 20px;font-size:14px}
+  .dock-bottom{margin-top:12px;font-size:12px}
+}
+.dock-title .scope-label{flex:0 1 auto;min-width:0;margin-left:auto;text-align:right;line-height:1.6}
+.dock-links{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 16px}
+.dock-links .text-button{font-size:13px;white-space:nowrap}
+
+/* Site: name card with the layer toggles as a chip row right under it */
+.site-top{position:absolute;z-index:3;top:calc(var(--uc-header-h) + 16px);left:24px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:calc(100% - 500px)}
+.site-top .site-location,.site-top .layer-rail{position:static;max-width:100%}
+.site-top .site-location{padding:10px 16px;gap:16px}
+.site-top .layer-rail{width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px;padding:5px}
+.layer-rail .layer-rail-label{flex:none;padding:0 6px 0 8px;font-size:12px;color:var(--muted);white-space:nowrap}
+@media(max-width:1250px){.site-top .layer-rail button{padding:5px 8px}}
+.site-top .layer-rail button{flex-direction:row;min-height:30px;padding:5px 10px;gap:6px;border:1px solid transparent;border-radius:7px;background:none;font-size:13px;color:#9dbdca}
+.site-top .layer-rail button:hover{background:#0f3242}
+.site-top .layer-rail button.on{background:var(--uc-selected-bg);border-color:var(--uc-selected-border);color:var(--uc-selected-text)}
+@media(min-width:701px){
+  .workspace:has(.planning-workflow.path-view) .site-top{left:416px;max-width:calc(100% - 416px - 90px)}
+  .workspace:has(.planning-workflow.results-view) .site-top{left:480px;max-width:calc(100% - 480px - 90px)}
 }
 @media(min-width:1550px){
-  .workspace:has(.planning-workflow.path-view) .site-location{left:450px;max-width:calc(100% - 450px - 90px)}
-  .workspace:has(.planning-workflow.results-view) .site-location{left:520px;max-width:calc(100% - 520px - 90px)}
+  .workspace:has(.planning-workflow.path-view) .site-top{left:450px;max-width:calc(100% - 450px - 90px)}
+  .workspace:has(.planning-workflow.results-view) .site-top{left:520px;max-width:calc(100% - 520px - 90px)}
 }
 @media(max-width:1100px) and (min-width:701px){
-  .workspace:has(.planning-workflow.path-view) .site-location{left:374px;max-width:calc(100% - 374px - 80px)}
-  .workspace:has(.planning-workflow.results-view) .site-location{left:432px;max-width:calc(100% - 432px - 80px)}
+  .workspace:has(.planning-workflow.path-view) .site-top{left:374px;max-width:calc(100% - 374px - 80px)}
+  .workspace:has(.planning-workflow.results-view) .site-top{left:432px;max-width:calc(100% - 432px - 80px)}
 }
 
-/* Map legend: swatches and caveat notes are separate groups so notes never scroll away */
-.map-legend .legend-items{display:flex;align-items:center;gap:inherit;min-width:0}
-.map-legend .legend-items>span{white-space:nowrap}
-.map-legend .legend-notes{display:flex;align-items:center;gap:16px;margin-left:auto;min-width:0}
-.map-legend .legend-notes .legend-info{margin-left:0;flex-basis:auto}
-@media(max-width:1250px){
-  .map-legend{flex-direction:column;align-items:flex-start;gap:6px}
-  .map-legend .legend-items{gap:16px;flex-wrap:wrap}
-  .map-legend .legend-notes{margin-left:0}
-  .map-hint{display:none}
-}
+/* Legend: a 图例 button opens the swatches; research notes stay on screen beside it */
+.map-legend{left:20px;right:auto;bottom:16px;max-width:calc(100% - 40px);flex-direction:row;flex-wrap:nowrap;align-items:center;gap:12px;z-index:6}
+.map-legend .legend-toggle{pointer-events:auto;flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--uc-panel-border);border-radius:8px;background:var(--uc-panel-bg);color:#cfe6ee;font-size:12px}
+.map-legend .legend-toggle:hover{background:#12384a}
+.map-legend .legend-toggle[aria-expanded=true]{background:var(--uc-selected-bg);border-color:var(--uc-selected-border)}
+.map-legend .legend-items{pointer-events:auto;position:absolute;left:0;bottom:calc(100% + 8px);display:grid;gap:9px;width:max-content;max-width:min(360px,calc(100vw - 40px));padding:12px 14px;color:#c2d8e0}
+.map-legend .legend-hint{margin:2px 0 0;padding-top:9px;border-top:1px solid var(--uc-panel-border);color:var(--muted);font-size:12px}
+.map-legend .legend-notes{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;min-width:0;margin-left:0;color:#9fbac5}
+.map-legend .legend-notes .legend-info{margin-left:0;max-width:none;flex-basis:auto}
+
 @media(max-width:700px){
-  .map-legend{bottom:38px;left:16px;right:16px}
-  .map-legend .legend-items{flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none;pointer-events:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
-  .map-legend .legend-items::-webkit-scrollbar{display:none}
-  .map-legend .legend-notes{flex-wrap:wrap;gap:4px 12px}
-  .layer-rail{width:64px;padding:8px 4px}
-  .layer-rail button{padding:9px 2px;white-space:nowrap}
+  .map-tools{right:16px}
+  .entry-dock{bottom:74px}
+  .dock-title{flex-wrap:wrap}
+  .dock-title .scope-label{flex-basis:100%;margin-left:0;text-align:left;font-size:12px}
+  .dock-controls>.secondary{flex:0 0 auto}
+  .dock-controls>.primary{flex:1 1 0;min-width:0}
+  .dock-bottom{flex-direction:column;align-items:flex-start;gap:8px}
+  .dock-bottom>span{max-width:none}
+  .dock-links{justify-content:flex-start}
+  .site-top{top:94px;left:16px;right:62px;max-width:none}
+  .site-top .layer-rail{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .site-top .layer-rail::-webkit-scrollbar{display:none}
+  .site-top .layer-rail button{flex:none}
+  .detail-drawer{left:14px;top:240px;bottom:76px}
+  .map-legend{left:16px;bottom:40px;max-width:calc(100% - 32px)}
 }
+
+/* Planning path rows read left to right (base button style centred them) */
+.workflow-step{justify-content:flex-start}
