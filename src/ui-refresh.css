@@ -1,0 +1,27 @@
+/* UI refresh. Loaded after styles.css so these rules win over the older ones. */
+
+/* ---- Batch 1: map tools in groups ---- */
+.map-tools{gap:0}
+.map-tools .tool-group{display:flex;flex-direction:column;gap:8px}
+.map-tools .tool-group+.tool-group{margin-top:12px;padding-top:12px;border-top:1px solid rgba(110,170,190,.3)}
+
+/* Visible tooltip that mirrors the button's accessible name */
+[data-tip]{position:relative}
+[data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;z-index:30;pointer-events:none;white-space:nowrap;padding:6px 10px;border:1px solid #3b6b7c;border-radius:6px;background:#06202b;color:#e3f3f8;font-size:12px;font-weight:400;line-height:1.4;letter-spacing:0;text-transform:none;box-shadow:0 6px 18px rgba(0,10,16,.5)}
+.map-tools [data-tip]:hover::after,.map-tools [data-tip]:focus-visible::after{right:calc(100% + 10px);top:50%;transform:translateY(-50%)}
+.steps [data-tip]:hover::after,.steps [data-tip]:focus-visible::after{top:calc(100% + 2px);left:50%;transform:translateX(-50%)}
+
+/* Nav items that need a site first: visibly unavailable, with the reason on hover/focus */
+.steps button[aria-disabled=true]{color:#5f7b87;cursor:not-allowed}
+.steps button[aria-disabled=true]:hover{color:#5f7b87}
+
+/* ---- Batch 1: data tabs live in the drawer header, not across the map ---- */
+.detail-drawer .drawer-heading{position:sticky;top:-23px;z-index:2;align-items:flex-start;gap:12px;margin:-23px -22px 16px;padding:16px 22px 12px;background:#041824;border-bottom:1px solid #1f4a5a}
+.drawer-tabs{display:grid;gap:10px;flex:1;min-width:0}
+.drawer-groups{display:flex;gap:4px;width:max-content;max-width:100%;padding:3px;border:1px solid #2a5566;border-radius:8px;background:#031520}
+.drawer-groups button{border:0;background:none;padding:6px 14px;border-radius:5px;font-size:13px;color:#9dbac6}
+.drawer-groups button.active{background:#164252;color:#eefaff}
+.drawer-items{display:flex;flex-wrap:wrap;gap:6px}
+.drawer-items button{padding:5px 11px;border:1px solid #2f5a6a;border-radius:999px;background:transparent;font-size:12px;color:#a9c4cf}
+.drawer-items button.active{border-color:#5fc6dc;background:#0f3a48;color:#e9fbff}
+.drawer-heading>button[aria-label="关闭资料详情"]{flex:none;margin-top:4px}

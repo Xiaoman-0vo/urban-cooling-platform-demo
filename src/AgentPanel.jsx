@@ -266,12 +266,12 @@ export default function AgentPanel({open,onOpenChange,workspace=false,context,on
         {!workspace&&<button className={tab==='plans'?'active':''} aria-pressed={tab==='plans'} onClick={()=>setTab('plans')}>目标与草案{currentScenarios.length>0&&<b>{currentScenarios.length}</b>}</button>}
         <button className={tab==='evidence'?'active':''} aria-pressed={tab==='evidence'} onClick={()=>{setEvidenceRun(null);setTab('evidence');}}>执行依据</button>
       </nav>
-      {tab==='chat'&&(modelOffline||health?.model_connection?.state==='unknown'||error?.source==='health')&&<section className="agent-offline-note" aria-label="模型连接状态">
-        <p>{health?.model_connection?.message||'模型对话暂不可用，请检查工作台服务与模型设置。'}</p>
+      {tab==='chat'&&(modelOffline||health?.model_connection?.state==='unknown'||error?.source==='health')&&<section className="agent-offline-note" aria-label="模型连接状态" role={error?.source==='health'?'alert':undefined}>
+        <p>{health?.model_connection?.message||(error?.source==='health'?error.message:'模型对话暂不可用，请检查工作台服务与模型设置。')}</p>
         <p>可继续采集、登记核查记录，以及用落图试点表单比较方案。连接每 15 秒自动检查。</p>
         <button type="button" className="agent-text-button" disabled={checkingHealth||busy} onClick={()=>setHealthRevision(value=>value+1)}>{checkingHealth?'正在检查…':'重新检查模型连接'}</button>
       </section>}
-      {error&&<div className="agent-error" role="alert"><WarningCircle size={17}/><span>{error.message}</span></div>}
+      {error&&!(tab==='chat'&&error.source==='health')&&<div className="agent-error" role="alert"><WarningCircle size={17}/><span>{error.message}</span></div>}
       {(tab==='weibo'||tab==='xhs')&&<HeatCollection key={`${accountId}:${tab}`} accountId={accountId} channel={tab} onInspect={()=>setTab('inspection')}/>}
       {tab==='inspection'&&<InspectionList key={accountId} accountId={accountId} currentSiteId={context.site_id} onDiscuss={discussInspection} onLocate={onLocate}/>}
       {tab==='chat'&&<div className="agent-chat" ref={scrollRef} aria-live="polite">
