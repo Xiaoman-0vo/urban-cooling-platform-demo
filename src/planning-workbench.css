@@ -67,6 +67,8 @@
 .decision-table th,.decision-table td{border:0;border-bottom:1px solid #dae6de;padding:11px 6px!important;vertical-align:top;color:#32543e;background:none}
 .decision-table thead th{font-weight:400;color:#829284;font-size:12px}
 .decision-table small{display:block;font-size:12px;font-weight:400;white-space:normal;line-height:1.7;color:#829080;margin-top:4px}
+.decision-table td:nth-child(5){min-width:13em;max-width:22em;white-space:normal;line-height:1.6}
+.decision-table th small,.decision-table details small{overflow-wrap:anywhere}
 .decision-table .decision-baseline{background:#ebf2ed}
 .decision-table .decision-warming,.decision-table .decision-warming small{color:#9c6835}
 .decision-tradeoff{display:block!important;color:#647c67!important;font-size:12px!important;line-height:1.8!important;margin:14px 0!important}
@@ -144,3 +146,6 @@
 .evaluation-readiness summary{font-size:12px;cursor:pointer;color:#5c7f64}
 .evaluation-readiness ul{padding-left:18px;font-size:12px;line-height:1.8;color:#6a826f}
 @media(max-width:580px){.evaluation-readiness header{align-items:start;flex-direction:column;gap:5px}.evaluation-readiness dl>div{flex-direction:column;gap:4px}.evaluation-readiness dd{text-align:left}}
+
+.decision-discuss{display:block;margin-top:4px}
+.agent-candidate-context{margin:0 0 8px;color:#b9d6d0;font-size:12px}

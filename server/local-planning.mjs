@@ -14,15 +14,18 @@ export function localPlanningAction(action) {
     return {type:action.type,text:'手动评价本轮全部空间候选，保存固定输入和结果，先比较再决定采用。',args:{search_id:action.search_id}};
   }
   if(action?.type==='generate_spatial_candidates'){
-    if(Object.keys(action).some(k=>!['type','minimum_area_m2','expected_area_sha256'].includes(k))||
+    if(Object.keys(action).some(k=>!['type','minimum_area_m2','expected_area_sha256','review_candidates','action_type'].includes(k))||
+      (action.review_candidates !== undefined && typeof action.review_candidates !== 'boolean') ||
+      (action.action_type !== undefined && (!action.review_candidates || !['ground_greening','tree_planting','excavation','shade_structure','permeable_paving'].includes(action.action_type))) ||
       !Number.isSafeInteger(action.minimum_area_m2)||action.minimum_area_m2<1||action.minimum_area_m2>1e6||
       !/^[a-f0-9]{64}$/.test(action.expected_area_sha256))
       throw new AgentError('invalid_planning_action','请填写大于零的整数最低面积，并从候选生成面板提交。');
-    const {type,...args}=action;
-    return {type,text:`按当前预算、保留区和优先区域生成空间候选，最低改造面积 ${action.minimum_area_m2}㎡；不运行温度预测。`,args};
+    const {type,review_candidates,action_type,...args}=action;
+    return {type,review_candidates,action_type,text:`按当前预算、保留区和优先区域生成空间候选，最低改造面积 ${action.minimum_area_m2}㎡；不运行温度预测。`,args};
   }
   if(action?.type==='adopt_spatial_candidate'){
-    if(Object.keys(action).some(k=>!['type','search_id','candidate_id','expected_current_scenario_id'].includes(k))||
+    if(Object.keys(action).some(k=>!['type','search_id','candidate_id','expected_current_scenario_id','action_type'].includes(k))||
+      (Object.hasOwn(action,'action_type')&&typeof action.action_type!=='string')||
       ![action.search_id,action.candidate_id].every(v=>typeof v==='string'&&v.length>0&&v.length<=64)||
       !(action.expected_current_scenario_id===null||typeof action.expected_current_scenario_id==='string'&&action.expected_current_scenario_id.length<=64))
       throw new AgentError('invalid_planning_action','请从已生成候选中选择要采用的范围。');

@@ -32,7 +32,7 @@ function TemperatureValues({result}) {
   </dl><p>{temperatureResultSummary(result)} 实际效果和不确定性仍待验证。</p></>;
 }
 
-export default function PilotTemperature({area,configured,scenarios,planningSession,protectionVersions=[],priorityVersions=[],priorityComparison,busy,onMapEdit,onPreview,onSave,onRestore,onProtection,onPriority,onGenerateCandidates,onAdoptCandidate,onEvaluate,onEvaluateCandidates,onEvidence,onReport,onDownload}) {
+export default function PilotTemperature({area,configured,scenarios,planningSession,protectionVersions=[],priorityVersions=[],priorityComparison,busy,onMapEdit,onPreview,onSave,onRestore,onProtection,onPriority,onGenerateCandidates,onAdoptCandidate,onDiscussCandidate,onEvaluate,onEvaluateCandidates,onEvidence,onReport,onDownload}) {
   const [drawing,setDrawing]=useState(false);
   const [first,setFirst]=useState(null);
   const [box,setBox]=useState(null);
@@ -51,7 +51,7 @@ export default function PilotTemperature({area,configured,scenarios,planningSess
     const features=[{type:'Feature',geometry:area.geometry,properties:{pilot_display:'temperature_area'}}];
     features.push(...protection.areas.map(a=>({type:'Feature',geometry:a.geometry,properties:{pilot_display:'protection_area',label:a.label}})));
     features.push(...priority.areas.map(a=>({type:'Feature',geometry:a.geometry,properties:{pilot_display:'priority_area',label:a.label}})));
-    if(bounds)features.push({type:'Feature',geometry:pilotBoxGeometry(bounds),properties:{pilot_display:kind==='priority'?'priority_area':kind==='protection'?'protection_area':protectionConflicts(bounds,protection.areas).length?'protection_conflict':'temperature_selection'}});
+    if(bounds)features.push({type:'Feature',geometry:pilotBoxGeometry(bounds),properties:{search_id:details.search_id,candidate_id:details.candidate_id,pilot_display:kind==='priority'?'priority_area':kind==='protection'?'protection_area':protectionConflicts(bounds,protection.areas).length?'protection_conflict':'temperature_selection'}});
     const center=focus?area.geometry.coordinates[0].slice(0,4).reduce(
       ([x,y],[lng,lat])=>[x+lng/4,y+lat/4],[0,0]):null;
     onPreview({type:'FeatureCollection',features},center,21.1,details);
@@ -113,7 +113,7 @@ export default function PilotTemperature({area,configured,scenarios,planningSess
   return <section className={`agent-option pilot-temperature${drawing?' pilot-temperature-drawing':''}`} aria-label="地表温度情景试算">
     <div className="planning-reference"><span>成都示范区</span><span>参考日期 {area.reference_date}</span><span>不透水面 → 树木／灌木覆盖假设</span></div>
     <PilotCandidateSearch session={planningSession} area={area} busy={busy||drawing||Boolean(box)} temperatureConfigured={configured}
-      onGenerate={onGenerateCandidates} onAdopt={onAdoptCandidate} onPreview={preview} onEvaluate={onEvaluate}
+      onGenerate={onGenerateCandidates} onAdopt={onAdoptCandidate} onPreview={preview} onDiscuss={onDiscussCandidate} onEvaluate={onEvaluate}
       onEvaluateCandidates={onEvaluateCandidates} onReport={onReport} onEvidence={onEvidence}/>
     <details className="planning-advanced" open={drawing||Boolean(box)}><summary>空间约束与自主绘制 <small>保留区 {protection.areas.length} · 优先区 {priority.areas.length}</small></summary>
     <section className="agent-protected-areas" aria-label="用户保留范围">

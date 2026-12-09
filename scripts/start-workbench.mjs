@@ -11,7 +11,6 @@ import {promisify} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 import {loadLocalEnvironment} from '../server/agent-server.mjs';
 import {checkClassification,checkCollectionReadiness} from '../server/collection-readiness.mjs';
-import {createHistoricalTemperature} from '../server/historical-lst.mjs';
 import {configuredOpenCliEntry} from '../xiaohongshu_demand_agent/scripts/opencli-xhs.mjs';
 import {createQwenClient} from '../server/qwen-client.mjs';
 import {qwenConfig} from '../server/qwen-config.mjs';
@@ -46,23 +45,6 @@ async function prepareBuild() {
   }
   console.log('正在准备最新页面，首次启动需要稍等…');
   await buildWorkbench({root,mode:'accounts'});
-}
-
-async function prepareModel() {
-  if(!process.env.URBANCOOL_LST_ROOT){
-    for(const candidate of [resolve(root,'../finetune-temperature-deepseek'),resolve(root,'../../finetune-temperature-deepseek')]){
-      if(await exists(join(candidate,'tabular-v3/model.joblib'))){process.env.URBANCOOL_LST_ROOT=candidate;break;}
-    }
-  }
-  const model=createHistoricalTemperature();
-  if(!model){console.log('温度模型待配置，可先使用地图、预算与报告。');return;}
-  try{
-    const result=await model.estimate({grid_id:'E4125_N33891',date:'2022-09-28'});
-    if(result.status!=='estimated')throw new Error('No sample');
-    console.log('本地 V3 温度模型已就绪。');
-  }catch{
-    console.log('温度模型未就绪，请在 .env.local 核对模型目录和 Python。');
-  }
 }
 
 async function waitFor(check,timeoutMs) {
@@ -140,7 +122,6 @@ async function main() {
   const url=`http://127.0.0.1:${port}`;
   console.log('正在准备 UrbanCool 工作台…');
   await prepareBuild();
-  await prepareModel();
   if(process.argv.includes('--skip-qwen-check'))console.log('Qwen 对话 · 已跳过连接检查。');
   else try{
     const languageModel=createQwenClient(qwenConfig());

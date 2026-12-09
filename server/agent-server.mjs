@@ -8,7 +8,7 @@ import {createDeepSeekClient, runAgentTurn} from './project-agent.mjs';
 import {publicRoles} from './agent-roles.mjs';
 import {recoverInterruptedTasks} from './agent-task-state.mjs';
 import {DEFAULT_RUN_LIMITS} from './agent-runtime.mjs';
-import {createHistoricalTemperature} from './historical-lst.mjs';
+import {loadHistoricalRuntime} from './historical-lst.mjs';
 import {queryHeatPerception,queryXhsHeatPerception,requestHeatCollection} from './heat-perception-client.mjs';
 import {loadTeamMcpPresets} from './team-mcp.mjs';
 import {checkCollectionReadiness} from './collection-readiness.mjs';
@@ -66,7 +66,7 @@ async function requestBody(request,maxBytes=32768) {
   catch { throw new AgentError('invalid_json','请求不是有效 JSON。'); }
 }
 
-export function createAgentServer({catalog,client,store,accounts,historicalTemperature,staticFiles,classifierService,port=5181,uiPorts=[5173,4190],siteOrigin,turnTimeoutMs=180000}) {
+export function createAgentServer({catalog,client,store,accounts,historicalTemperature,temperatureRuntime,staticFiles,classifierService,port=5181,uiPorts=[5173,4190],siteOrigin,turnTimeoutMs=180000}) {
   const hosts=new Set([`127.0.0.1:${port}`,`localhost:${port}`]);
   const origins=new Set(uiPorts.flatMap(p=>[`http://127.0.0.1:${p}`,`http://localhost:${p}`]));
   if(siteOrigin){
@@ -130,7 +130,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
       if(user&&request.method==='GET'&&path==='/sessions'){
         const scope=sanitizeContext(Object.fromEntries(url.searchParams),catalog);
         const latest=await requestStore.latest(scope);
-        return json(response,200,{session:latest?publicSession(latest):null});
+        return json(response,200,{session:latest?publicSession(latest,catalog):null});
       }
       if (request.method==='GET' && url.pathname==='/api/agent/health') {
         const activeClient=user?accounts.clientFor(user):client;
@@ -141,6 +141,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
           ...(modelConnection?{model_connection:modelConnection}:{}),
           heat_perception:{transport:'mcp_stdio',collection:Boolean(user),xiaohongshu:true},
           ...(activeClient.localPlanning?{local_planning:true}:{}),
+          ...(temperatureRuntime?{temperature_runtime:temperatureRuntime}:{}),
           ...(historicalTemperature?{historical_temperature:{sample_prompt:historicalTemperature.sample_prompt}}:{}),
           ...(catalog.pilot?{pilot:{site_id:catalog.pilot.site_id,scenario_id:catalog.pilot.scenario_id,
             candidates:catalog.pilot.candidates,outstanding:catalog.pilot.outstanding,
@@ -150,7 +151,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
       }
       const match=url.pathname.match(/^\/api\/agent\/sessions\/([^/]+)(?:\/(evidence|cancel))?$/);
       if (match && request.method==='GET' && !match[2])
-        return json(response,200,{session:publicSession(await requestStore.get(match[1]))});
+        return json(response,200,{session:publicSession(await requestStore.get(match[1]),catalog)});
       if (match?.[2]==='evidence' && request.method==='GET') {
         const saved=await requestStore.get(match[1]);
         const runId=url.searchParams.get('run_id');
@@ -172,7 +173,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
       const body=await requestBody(request);
       if (url.pathname==='/api/agent/sessions') {
         session=newSession(body.context,catalog); await requestStore.save(session);
-        return json(response,201,{session:publicSession(session)});
+        return json(response,201,{session:publicSession(session,catalog)});
       }
       session=await requestStore.get(body.session_id);
       if (requestStore.busy.has(session.id)) throw new AgentError('session_busy','上一轮任务尚未结束，请稍后再发。',409);
@@ -184,7 +185,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
       const timeout=setTimeout(()=>controller.abort(new AgentError('turn_timeout','本轮任务超过执行时限，已完成的工具和产物保留。',504)),turnTimeoutMs);
       response.once('close',()=>{if(!response.writableEnded)controller.abort();});
       try {
-        const result=await runAgentTurn({session,context:body.context,text:body.message,planningAction:body.planning_action,catalog,client:activeClient,historicalTemperature,
+        const result=await runAgentTurn({session,context:body.context,text:body.message,planningAction:body.planning_action,candidateReference:body.candidate_reference,catalog,client:activeClient,historicalTemperature,
           heatPerception:queryHeatPerception,xhsHeatPerception:queryXhsHeatPerception,
           teamMcp:user?accounts.teamMcpFor(user):null,signal:controller.signal,
           onProgress:()=>requestStore.save(session)});
@@ -197,7 +198,7 @@ export function createAgentServer({catalog,client,store,accounts,historicalTempe
       }
     } catch(error) {
       const safe=error instanceof AgentError?error:new AgentError('internal_error','任务未完成，已保留当前会话；请重试或查看服务状态。',500);
-      return json(response,safe.status,{error:{code:safe.code,message:safe.message},...(session?{session:publicSession(session)}:{})});
+      return json(response,safe.status,{error:{code:safe.code,message:safe.message},...(session?{session:publicSession(session,catalog)}:{})});
     }
   });
   return server;
@@ -233,7 +234,7 @@ export async function startAgentServer({workbench=false}={}) {
   }
   const accounts=workbench||process.env.URBANCOOL_ACCOUNTS==='1'?await startAccounts(siteOrigin):null;
   const classifierService=canManageClassifier({workbench,host})?createLocalClassifierService():null;
-  const server=createAgentServer({catalog,client,store,accounts,staticFiles,classifierService,port,siteOrigin,historicalTemperature:createHistoricalTemperature()});
+  const server=createAgentServer({catalog,client,store,accounts,staticFiles,classifierService,port,siteOrigin,...await loadHistoricalRuntime()});
   if(accounts)server.on('close',()=>accounts.close());
   if(classifierService)server.on('close',()=>classifierService.close());
   server.listen(port,host,()=>console.log(`UrbanCool Agent: ${siteOrigin||`http://127.0.0.1:${port}`} (${accounts?'accounts':localPlanning?'local trial':client.configured?'DeepSeek configured':'DEEPSEEK_API_KEY missing'})`));

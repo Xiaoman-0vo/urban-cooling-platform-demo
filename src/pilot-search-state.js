@@ -18,6 +18,13 @@ export function pilotSearchIsCurrent(batch,session,area=session?.pilot?.temperat
   return Boolean(batch&&area&&JSON.stringify(batch.scope)===JSON.stringify(pilotSearchScope(session,area,batch.scope.minimum_area_m2)));
 }
 
+export function currentCandidateReference(reference,session) {
+  const batch=session?.pilot_searches?.at(-1);
+  if (!reference || reference.search_id !== batch?.id || !pilotSearchIsCurrent(batch,session) ||
+      !batch.candidates.some(candidate => candidate.id === reference.candidate_id)) return null;
+  return {search_id:batch.id,candidate_id:reference.candidate_id};
+}
+
 export function pilotSearchGeoJson(session) {
   return {type:'FeatureCollection',features:(session?.pilot_searches||[]).flatMap(batch=>batch.candidates.map(c=>({
     type:'Feature',id:c.id,geometry:c.geometry,properties:{search_id:batch.id,candidate_id:c.id,strategies:c.strategies,

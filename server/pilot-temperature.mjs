@@ -92,7 +92,7 @@ export async function evaluatePilotTemperature(session,area,id,estimator,{runId,
   if(conflicts.length)throw new AgentError('protected_area_conflict',`与保留区「${conflicts.map(c=>c.label).join('、')}」重叠，不能运行评价。`,409);
   if(scenario.result)return {status:'temperature_scenario_result_reused',scenario:structuredClone(scenario)};
   if(!estimator?.evaluatePilot)
-    throw new AgentError('pilot_temperature_unavailable','请先配置本地 V3 模型数据和 Python，再运行地表温度试算。',503);
+    throw new AgentError('pilot_temperature_unavailable','服务端 V3 温度模型尚未就绪，请管理员检查模型目录和 Python 环境。',503);
   const result=await estimator.evaluatePilot({
     grid_id:scenario.grid_id, date:scenario.reference_date, scene_id:scenario.scene_id,
     bounds_utm:scenario.bounds_utm, area_m2:scenario.area_m2, area_sha256:scenario.area_sha256,
@@ -130,6 +130,7 @@ export function pilotTemperatureReport(scenarios) {
         `- 用户保留范围版本 ${scenario.protection_version??'历史未登记'}；${scenario.protected_areas?.length?scenario.protected_areas.map(a=>`${a.label}（${a.id}）`).join('、'):'本版未设置用户保留区，不表示已完成现场保护条件核查'}。`,
         `- 数值约束：${constraintCheck.label}；${constraintCheck.checks.map(c=>c.detail).join('；')}。现场及可施工性仍待核。`,
         ...(scenario.change?[`- 修改类型 ${scenario.change.type}；来源情景 ${scenario.change.source_scenario_id||'地图新建'}；前一情景 ${scenario.change.previous_scenario_id||'无'}。恢复范围使用当前目标重新核价，不沿用旧预测。`]:['- 该历史版本未记录修改来源。']),
+        ...(scenario.change?.policy ? [`- 采用时政策核查：${scenario.change.policy.action_label}，规则 SHA-256 ${scenario.change.policy.policy_sha256}。附条件措施：${scenario.change.policy.conditional_items.map(c=>c.required_procedures.join('、')).join('；')||'无'}。待核边界：${scenario.change.policy.pending_categories.map(c=>c.name).join('、')||'无'}。`] : []),
         `- ${assumption}`,
         `- 试算范围来源 ${area_source} · SHA-256 ${area_sha256}`,
         ...Object.entries(raster_sha256).map(([path,sha])=>`- 源栅格 ${path} · SHA-256 ${sha}`),

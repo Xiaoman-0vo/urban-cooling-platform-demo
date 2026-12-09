@@ -164,7 +164,7 @@ export function summarizePilotTurn(session,runId,text) {
   }
   if(checks.length)parts.push('温度预测未执行。');
   else if(pilotPredictionCancelled(text))parts.push('本轮按要求未发起预测检查。');
-  else if(pilotPredictionRequested(text))parts.push('当前没有匹配的候选草案可供检查，温度预测未执行。');
+  else if(!traces.some(t=>t.tool==='match_heat_perception_places')&&pilotPredictionRequested(text))parts.push('当前没有匹配的候选草案可供检查，温度预测未执行。');
   if(traces.some(t=>t.tool==='export_planning_report'&&t.result.status==='report_created'))parts.push('已保存本轮对照报告。');
   return parts.length?parts.join(''):null;
 }

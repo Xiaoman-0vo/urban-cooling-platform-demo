@@ -258,7 +258,7 @@ test('provider receives only the current role tool list',async()=>{
     assert.deepEqual(JSON.parse(options.body).tools,permitted);
     return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{role:'assistant',content:'仅测试适配'}}]})};
   }});
-  await client.complete([],{tools:permitted});assert.equal(Object.keys(AGENT_ROLES).length,4);
+  await client.complete([],{tools:permitted});assert.equal(Object.keys(AGENT_ROLES).length,7);
 });
 
 const fixtureRoot=resolve(root,'.test-fixtures');await mkdir(fixtureRoot,{recursive:true});
@@ -311,7 +311,7 @@ test('HTTP progress exposes actual running tasks and refuses overlapping writes'
   const live=await(await fetch(`${base}/sessions/${created.session.id}`)).json();assert.equal(live.session.tasks[0].status,'running');
   assert.equal((await fetch(`${base}/chat`,{method:'POST',headers,body})).status,409);
   release();const done=await(await request).json();assert.equal(done.session.tasks[0].status,'completed');assert.equal(done.session.active_run_id,null);
-  const health=await(await fetch(`${base}/health`)).json();assert.equal(health.agents.length,4);assert.equal(health.capabilities.multi_agent,true);
+  const health=await(await fetch(`${base}/health`)).json();assert.equal(health.agents.length,7);assert.equal(health.capabilities.multi_agent,true);assert.equal(health.capabilities.multi_agent_1plus6,true);
 });
 
 test('HTTP cancellation targets the active run and preserves its completed tool evidence',async t=>{
