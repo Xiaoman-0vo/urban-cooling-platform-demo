@@ -42,7 +42,7 @@ function RichText({text}) {
   return <div className="agent-rich-text">{text.split(/(\*\*[^*]+\*\*)/g).map((part,index)=>part.startsWith('**')?<strong key={index}>{part.slice(2,-2)}</strong>:<React.Fragment key={index}>{part}</React.Fragment>)}</div>;
 }
 
-export default function AgentPanel({open,onOpenChange,workspace=false,context,onLocate,onPreview,onMapEdit,accountId,modelRevision,onModelSettings,navigation}) {
+export default function AgentPanel({open,onOpenChange,workspace=false,launcher=true,context,onLocate,onPreview,onMapEdit,accountId,modelRevision,onModelSettings,navigation}) {
   const [health,setHealth]=useState(null),[session,setSession]=useState(null),[input,setInput]=useState('');
   const [error,setError]=useState(null),[sending,setSending]=useState(false),[tab,setTab]=useState('chat');
   const [stoppingRun,setStoppingRun]=useState(null);
@@ -244,7 +244,7 @@ export default function AgentPanel({open,onOpenChange,workspace=false,context,on
     onPreview?.(collection,center);
   }
   return <>
-    {!open&&<button className="agent-launcher" onClick={()=>onOpenChange(true)} aria-label="打开 AI 规划助手"><Sparkle size={23} weight="fill"/><span>AI 规划助手<small>查询资料 · 整理方案</small></span><i/></button>}
+    {launcher&&!open&&<button className="agent-launcher" onClick={()=>onOpenChange(true)} aria-label="打开 AI 规划助手"><Sparkle size={23} weight="fill"/><span>AI 规划助手<small>查询资料 · 整理方案</small></span><i/></button>}
     {open&&<aside className={`agent-panel${workspace?' planning-workbench':''}`} aria-label={workspace?'方案工作台':'AI 规划助手'}>
       <header className="agent-heading"><div className="agent-mark"><Sparkle size={24} weight="fill"/></div><div><span>URBANCOOL / PLANNING</span><h2>{workspace?'方案工作台':'规划协作助手'}</h2></div><button aria-label={workspace?'关闭方案工作台':'关闭 AI 规划助手'} onClick={()=>onOpenChange(false)}><X size={20}/></button></header>
       {workspace&&<div className="planning-intro"><p>把投入与效果放在一起看</p><span className={decision.status==='no_improvement'?'planning-outcome-warming':''}>{decision.rows.length?decision.title:'设定条件 → 生成候选 → 评价比较 → 保存与复核'}</span>{decision.rows.length>0&&<button type="button" onClick={()=>{setTab('plans');requestAnimationFrame(()=>temperatureRef.current?.querySelector('.candidate-decision')?.scrollIntoView({block:'start'}));}}>查看比较 ↓</button>}</div>}

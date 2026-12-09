@@ -25,3 +25,43 @@
 .drawer-items button{padding:5px 11px;border:1px solid #2f5a6a;border-radius:999px;background:transparent;font-size:12px;color:#a9c4cf}
 .drawer-items button.active{border-color:#5fc6dc;background:#0f3a48;color:#e9fbff}
 .drawer-heading>button[aria-label="关闭资料详情"]{flex:none;margin-top:4px}
+
+/* ---- Batch 2: masthead actions (file menu, labelled buttons, AI entry, save status) ---- */
+.header-actions button.header-action,.header-actions button.ai-entry{display:inline-flex;align-items:center;gap:6px;width:auto;height:36px;padding:0 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:#a9d3e1;font-size:13px;white-space:nowrap}
+.header-actions button.header-action:hover{background:#0d2e3b;border-color:#2b5869}
+.header-actions button.header-action.on,.header-actions button.header-action[aria-expanded=true]{background:#103d4d;border-color:#45b9ce;color:#e8fbff}
+.header-actions .ai-entry-wrap{display:inline-flex}
+.header-actions button.ai-entry{border-color:#4f8f7c;background:#103c32;color:#c8f5df;font-weight:600}
+.header-actions button.ai-entry:hover{background:#185443;border-color:#8fd0b6}
+.header-actions button.ai-entry.on{background:#1e5c4a;border-color:#b6e5d0;color:#effff7}
+.header-actions .mobile-save{display:none}
+.header-actions [data-tip]:hover::after,.header-actions [data-tip]:focus-visible::after{top:calc(100% + 6px);right:0}
+[aria-expanded=true][data-tip]::after{display:none}
+
+.file-menu{position:relative}
+.file-menu-list{position:absolute;z-index:40;top:calc(100% + 6px);right:0;display:grid;gap:2px;min-width:184px;padding:6px;border:1px solid #3b6575;border-radius:10px;background:#0b2532;box-shadow:0 14px 34px rgba(0,12,18,.6)}
+.file-menu-list button{display:flex;align-items:center;gap:10px;width:100%;height:auto;padding:9px 10px;border:0;border-radius:6px;background:transparent;color:#d6ecf2;font-size:13px;text-align:left;white-space:nowrap}
+.file-menu-list button:hover:not(:disabled){background:#15394a}
+
+.save-status{display:inline-flex;align-items:center;gap:6px;max-width:none;font-size:12px;color:#8fb0bd;white-space:nowrap}
+.save-status i{flex-shrink:0;width:7px;height:7px;border-radius:50%;background:#6f8a95}
+.save-status.saved i{background:#75e0ac}
+.save-status.dirty{color:#e8c98e}
+.save-status.dirty i{background:#e0a84f}
+@media(max-width:1250px){.workspace .header-actions .save-status{display:inline-flex;padding:0 4px}.save-status .save-text{display:none}}
+@media(max-width:1100px) and (min-width:701px){.workspace .workflow-nav button:nth-child(2){display:inline-flex}}
+.header-actions .mobile-save.dirty{position:relative}
+.header-actions .mobile-save.dirty::after{content:"";position:absolute;top:5px;right:3px;width:7px;height:7px;border-radius:50%;background:#e0a84f}
+@media(max-width:1300px){.header-actions .header-action .action-label{display:none}}
+@media(max-width:1100px){.header-actions .ai-entry .action-label{display:none}}
+@media(max-width:700px){
+  .header-actions .file-menu,.workspace .header-actions .save-status{display:none}
+  .workspace .header-actions>.mobile-save{display:grid;place-items:center}
+  .header-actions button.ai-entry{height:32px;padding:0 8px}
+}
+
+/* Planning panel: no repeated view tabs; refresh sits on the scope line */
+.planning-workflow .workflow-scope{padding-bottom:14px;border-bottom:1px solid #2c424c}
+.workflow-scope .workflow-refresh{display:grid;place-items:center;width:32px;height:32px;margin-left:auto;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:#9fc0c9}
+.workflow-scope .workflow-refresh:hover{border-color:#36525f;background:#123241}
+.workflow-scope [data-tip]:hover::after,.workflow-scope [data-tip]:focus-visible::after{top:calc(100% + 6px);right:0}

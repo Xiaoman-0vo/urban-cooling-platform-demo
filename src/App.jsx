@@ -1,5 +1,5 @@
 import React, {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {ArrowRight, ArrowLeft, ArrowClockwise, ArrowsOut, Buildings, ChatCircleDots, CheckCircle, Compass, DownloadSimple, FileArrowUp, FloppyDisk, FolderOpen, Info, Leaf, MapPin, Minus, MoonStars, Pause, Play, Plus, Sparkle, Stack, WarningCircle, X} from '@phosphor-icons/react';
+import {ArrowRight, ArrowLeft, ArrowClockwise, ArrowsOut, Buildings, CaretDown, ChatCircleDots, CheckCircle, SlidersHorizontal, Compass, DownloadSimple, FileArrowUp, FloppyDisk, FolderOpen, Info, Leaf, MapPin, Minus, MoonStars, Pause, Play, Plus, Sparkle, Stack, WarningCircle, X} from '@phosphor-icons/react';
 import MapCanvas from './MapCanvas.jsx';
 import {pilotPreviewCamera} from './pilot-preview.js';
 import AgentPanel from './AgentPanel.jsx';
@@ -159,6 +159,15 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
   const [notice,setNotice] = useState(null);
   const [saved,setSaved] = useState(false);
   const [saveState,setSaveState] = useState('本地首版');
+  const [fileMenuOpen,setFileMenuOpen] = useState(false);
+  const fileMenuRef = useRef(null);
+  useEffect(()=>{
+    if(!fileMenuOpen)return undefined;
+    const outside=event=>{if(!fileMenuRef.current?.contains(event.target))setFileMenuOpen(false);};
+    const escape=event=>{if(event.key==='Escape')setFileMenuOpen(false);};
+    document.addEventListener('mousedown',outside);document.addEventListener('keydown',escape);
+    return ()=>{document.removeEventListener('mousedown',outside);document.removeEventListener('keydown',escape);};
+  },[fileMenuOpen]);
   const [dirty,setDirty] = useState(false);
   const [modal,setModal] = useState(false);
   const [importRole,setImportRole] = useState('buildings');
@@ -744,7 +753,7 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
   const geometrySourceEvidence=mode=><GeometrySourceEvidence registrations={geometrySourceRegistrations} views={geometrySourceViews} currentRegistrations={data.currentGeometrySourceRegistrations||[]} currentViews={data.currentGeometrySourceViews||{}} error={geometrySourceError} mode={mode} busy={loadingFile} onAdopt={adoptGeometrySources} onOpen={()=>changeDrawer('geometry-sources')} onExportJson={()=>exportProject('json')} onShowGroup={showGeometryGroup} onHideMap={()=>{setGeometryReviewGroup('');setGeometrySelectedRef(null);}} onLocate={locateGeometry} onError={message=>notify(message,true)} onOptions={setGeometryReviewOptions} onSelectReference={selectGeometryReference} reviewGroup={geometryReviewGroup} selectedReference={geometrySelectedRef} options={geometryReviewOptions}/>;
 
   return <main className={`workspace ${stage}`}>
-    <AgentPanel workspace={planningWorkspace} accountId={accountId} modelRevision={modelRevision} navigation={agentNavigation} onModelSettings={onModelSettings} open={agentOpen} onOpenChange={value=>{setAgentOpen(value);if(value){setPlanningWorkspace(false);setDrawer('');setWorkflowOpen(false);}}} context={{site_id:siteScene?.site_id,scenario_id:siteScene?.scenario_id,selection:{layer:selected?.layerKey || '',id:String(selected?.feature?.properties?.grid_id || selected?.feature?.properties?.merged_id || selected?.feature?.id || '')}}} onLocate={point=>{setOrbit(false);mapRef.current?.flyTo({center:point,zoom:16,pitch:35,duration:1000});}} onPreview={showPilotPreview} onMapEdit={editPilotMap}/>
+    <AgentPanel workspace={planningWorkspace} launcher={false} accountId={accountId} modelRevision={modelRevision} navigation={agentNavigation} onModelSettings={onModelSettings} open={agentOpen} onOpenChange={value=>{setAgentOpen(value);if(value){setPlanningWorkspace(false);setDrawer('');setWorkflowOpen(false);}}} context={{site_id:siteScene?.site_id,scenario_id:siteScene?.scenario_id,selection:{layer:selected?.layerKey || '',id:String(selected?.feature?.properties?.grid_id || selected?.feature?.properties?.merged_id || selected?.feature?.id || '')}}} onLocate={point=>{setOrbit(false);mapRef.current?.flyTo({center:point,zoom:16,pitch:35,duration:1000});}} onPreview={showPilotPreview} onMapEdit={editPilotMap}/>
     <PlanningWorkflow key={`${accountId}:${siteScene?.site_id}:${siteScene?.scenario_id}`} open={workflowOpen} view={workflowView} onViewChange={setWorkflowView} accountId={accountId} scene={siteScene} siteReady={preview}
       onClose={()=>setWorkflowOpen(false)} onAction={workflowAction}/>
     {pilotPreview?.focused&&pilotPreview.siteId===siteScene?.site_id&&pilotPreview.scenarioId===siteScene?.scenario_id&&!agentOpen&&!workflowOpen&&
@@ -764,7 +773,20 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
         <button type="button" disabled={loadingFile} onClick={()=>reopenRef.current.click()}>打开交接包</button>
         <button type="button" onClick={()=>changeDrawer('conditional-scenarios')}>评价情景</button>
         <button type="button" onClick={()=>changeDrawer('weibo')}>公开热感知线索</button>
-      </div></details><select aria-label="区域视野" value={region} onChange={e=>goRegion(e.target.value)}><option>成都</option><option>四川</option></select><button title={accountId?"恢复账户工程":"恢复本地保存"} aria-label={accountId?"恢复账户工程":"恢复本地保存"} onClick={restoreSaved} disabled={!saved || loadingFile}><FolderOpen size={21}/></button><button title="重开交接包" aria-label="重开交接包" disabled={loadingFile} onClick={()=>reopenRef.current.click()}><FileArrowUp size={21}/></button><button title="保存场地" aria-label="保存场地" disabled={loadingFile} onClick={save}><FloppyDisk size={21}/></button><button aria-label="两种评价情景" title="分别编辑与保存评价情景" onClick={()=>changeDrawer('conditional-scenarios')}>情景</button><button className={drawer==='weibo'?'on':''} aria-label="热感知抽样" title="查看公开热感知线索" onClick={()=>changeDrawer('weibo')}><ChatCircleDots size={21}/></button>{accountControl}<span className="save-status">{dirty?'有未保存设置':saveState}</span></div>
+      </div></details><select aria-label="区域视野" value={region} onChange={e=>goRegion(e.target.value)}><option>成都</option><option>四川</option></select>
+        <div className="file-menu" ref={fileMenuRef}>
+          <button type="button" className="header-action" aria-haspopup="menu" aria-expanded={fileMenuOpen} data-tip="保存、恢复或重开场地工程" onClick={()=>setFileMenuOpen(open=>!open)}><FolderOpen size={19}/><span className="action-label">文件</span><CaretDown size={12}/></button>
+          {fileMenuOpen&&<div className="file-menu-list" role="menu" aria-label="场地工程文件" onClick={event=>{if(event.target.closest('button'))setFileMenuOpen(false);}}>
+            <button type="button" role="menuitem" disabled={loadingFile} onClick={save}><FloppyDisk size={18}/>保存场地</button>
+            <button type="button" role="menuitem" disabled={!saved||loadingFile} onClick={restoreSaved}><FolderOpen size={18}/>{accountId?'恢复账户工程':'恢复本地保存'}</button>
+            <button type="button" role="menuitem" disabled={loadingFile} onClick={()=>reopenRef.current.click()}><FileArrowUp size={18}/>重开交接包…</button>
+          </div>}
+        </div>
+        <button className={`mobile-save${dirty?' dirty':''}`} title={dirty?'保存场地（有未保存改动）':'保存场地'} aria-label="保存场地" disabled={loadingFile} onClick={save}><FloppyDisk size={21}/></button>
+        <button className={`header-action${drawer==='conditional-scenarios'?' on':''}`} aria-label="两种评价情景" data-tip="分别编辑与保存评价情景" onClick={()=>changeDrawer('conditional-scenarios')}><SlidersHorizontal size={19}/><span className="action-label">情景</span></button>
+        <button className={`header-action${drawer==='weibo'?' on':''}`} aria-label="热感知抽样" data-tip="查看公开热感知线索" onClick={()=>changeDrawer('weibo')}><ChatCircleDots size={19}/><span className="action-label">热感知</span></button>
+        <span className="ai-entry-wrap"><button type="button" className={`ai-entry${agentOpen&&!planningWorkspace?' on':''}`} aria-pressed={agentOpen&&!planningWorkspace} aria-label="AI 规划助手" data-tip="查询资料 · 整理方案" onClick={()=>{if(agentOpen&&!planningWorkspace){setAgentOpen(false);return;}setPlanningWorkspace(false);setDrawer('');setWorkflowOpen(false);setAgentOpen(true);}}><Sparkle size={18} weight="fill"/><span className="action-label">AI 规划助手</span></button></span>
+        {accountControl}<span className={`save-status${dirty?' dirty':saveState==='本地首版'?'':' saved'}`} title={dirty?'有未保存改动':saveState}><i aria-hidden="true"/><span className="save-text">{dirty?'有未保存改动':saveState}</span></span></div>
     </header>
 
     <aside className="map-tools" aria-label="地图控制">
@@ -786,7 +808,7 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
     </aside>
 
     {stage==='region' && <>
-      <div className="map-caption"><span className="eyebrow">{region==='四川'?'四川全域 · 区域浏览':'成都全域 · 植被星图'}</span><h1>从成都，进入你的场地</h1><p>{region==='四川'?'全省自由浏览':'全市动态光效 · 自由拖动与缩放'} · 仅高亮研究区可选址</p><button className="study-jump" onClick={goStudy}><span className="study-indicator"/>前往成都研究区 <ArrowRight size={16}/></button><button className="overview-launch" onClick={()=>{setOrbit(false);setCityOverviewOpen(true);}}>城市总览 · 试用</button></div>
+      {!preview&&<div className="map-caption"><span className="eyebrow">{region==='四川'?'四川全域 · 区域浏览':'成都全域 · 植被星图'}</span><h1>从成都，进入你的场地</h1><p>{region==='四川'?'全省自由浏览':'全市动态光效 · 自由拖动与缩放'} · 仅高亮研究区可选址</p><button className="study-jump" onClick={goStudy}><span className="study-indicator"/>前往成都研究区 <ArrowRight size={16}/></button><button className="overview-launch" onClick={()=>{setOrbit(false);setCityOverviewOpen(true);}}>城市总览 · 试用</button></div>}
       <section className={`entry-dock ${preview?'has-preview':''}`} aria-label="场地定位">
         <div className="dock-title"><MapPin size={28} weight="duotone"/><div><h2>{preview?'确认位置与范围':'定位你的研究场地'}</h2><p>{preview?`${currentName} · ${centerLabel}`:'在成都研究区点选，或输入区内坐标 / 网格编号'}</p></div></div>
         <div className="dock-controls"><label className="location-field"><MapPin size={20}/><input aria-label="场地位置" value={location} onChange={e=>{setLocation(e.target.value);setPreview(false);setDirty(true);}} onKeyDown={e=>{if(e.key==='Enter')locate();}} placeholder="经纬度或网格编号，例如 E4125_N33891"/></label><button className="secondary" onClick={()=>{setDeclaredCrs(false);setModal(true);}}><FileArrowUp size={20}/>导入场地资料</button><div className="scope-label">核心 <strong>100 × 100 m</strong><br/>周边视图 <strong>300 × 300 m</strong></div><button className="primary" onClick={preview?enterSite:locate}>{preview?'进入场地':'定位并预览'}<ArrowRight size={24}/></button></div>
