@@ -54,6 +54,8 @@ export default function AgentPanel({open,onOpenChange,workspace=false,launcher=t
   const scrollRef=useRef(null),abortRef=useRef(null),inputRef=useRef(null),sessionRef=useRef(null),contextRef=useRef(context),generationRef=useRef(0);
   const newSessionRef=useRef(false);
   useEffect(()=>{if(workspace&&open)setTab('plans');},[workspace,open]);
+  const wasWorkspace=useRef(workspace);
+  useEffect(()=>{if(wasWorkspace.current&&!workspace)setTab('chat');wasWorkspace.current=workspace;},[workspace]);
   const appliedNavigation=useRef(null),goalsRef=useRef(null),temperatureRef=useRef(null),outputsRef=useRef(null);
   const request=(path,body,signal)=>agentRequest(path,body,signal,accountId);
   const pilotAvailable=health?.pilot?.site_id===context.site_id&&health?.pilot?.scenario_id===context.scenario_id&&Boolean(health?.pilot);
