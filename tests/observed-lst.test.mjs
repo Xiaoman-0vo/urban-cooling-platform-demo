@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import {transformSync} from 'esbuild';
 import {createPropertyExpression, latest, validateStyleMin} from '@maplibre/maplibre-gl-style-spec';
 import * as observed from '../src/observed-lst.js';
+import * as population from '../src/population.js';
 import * as pilotPreview from '../src/pilot-preview.js';
 import {GRID_SOURCE, V3_SOURCE, buildObservedLst, parseChecksums, serializeObservedLst} from '../scripts/prepare-observed-lst.mjs';
 
@@ -229,6 +230,7 @@ function mapHarness() {
       if (name === 'maplibre-gl') return {Map:FakeMap, Popup:FakePopup, setWorkerUrl() {}};
       if (name === './pilot-preview.js') return pilotPreview;
       if (name === './observed-lst.js') return observed;
+      if (name === './population.js') return population;
       if (name.endsWith('.css')) return {};
       throw new Error(`Unexpected import ${name}`);
     }});
@@ -306,5 +308,66 @@ test('hover shows a text-only readout over temperature cells and hides it elsewh
     h.render(props); await flush();
     map.emit('mousemove', {point:[5, 5], lngLat:{lng:104.07, lat:30.62}}); assert.equal(popup.open, true);
     map.emit('mouseout'); assert.equal(popup.open, false);
+  } finally { h.dispose(); }
+});
+
+// Resident estimates are a second theme on the same cells (values here are made up for the wiring).
+const peopleSample = {type:'FeatureCollection', features:sample.cells.features.map((feature, index) => ({...feature,
+  properties:{grid_id:feature.properties.grid_id, population:[0, 42.4, 612.7][index], settled_pct:[0, 35, 100][index],
+    ...(index ? {lst_c:feature.properties.lst_c} : {})}}))};
+
+test('the population theme swaps only the grid fill, keeps screening outlines and passes the style validator', () => {
+  const {api} = mapHarness();
+  const visibility = (result, key) => result.items.find(item => item.key === key).layers.map(layer => layer.layout.visibility);
+  const themed = {...sample, population:peopleSample, theme:'population'};
+  const shown = api.researchDescriptors({observedLst:themed, stage:'region'});
+  assert.ok(visibility(shown, 'population').every(value => value === 'visible'));
+  for (const key of ['observed_lst', 'observed_lst_gaps']) assert.ok(visibility(shown, key).every(value => value === 'none'), key);
+  assert.ok(visibility(shown, 'observed_lst_matches').every(value => value === 'visible'));
+  const lstTheme = api.researchDescriptors({observedLst:{...themed, theme:'lst'}, stage:'region'});
+  assert.ok(visibility(lstTheme, 'population').every(value => value === 'none'));
+  assert.ok(visibility(lstTheme, 'observed_lst').every(value => value === 'visible'));
+  assert.ok(visibility(api.researchDescriptors({observedLst:themed, stage:'site'}), 'population').every(value => value === 'none'));
+  assert.ok(visibility(api.researchDescriptors({observedLst:themed, stage:'region', visible:{observedLst:false}}), 'population').every(value => value === 'none'));
+  const keys = shown.items.map(item => item.key);
+  assert.ok(keys.indexOf('observed_lst') < keys.indexOf('population') && keys.indexOf('population') < keys.indexOf('observed_lst_matches'));
+  assert.equal(shown.items.find(item => item.key === 'population').data, peopleSample);
+  const style = {...api.localStyle(), sources:{}};
+  for (const item of shown.items) {
+    style.sources[`research-${item.key}`] = {type:'geojson', data:item.data, generateId:true, ...item.sourceOptions};
+    style.layers.push(...item.layers);
+  }
+  assert.deepEqual(validateStyleMin(style).map(error => error.message), []);
+});
+
+test('hover and click follow the shown theme; the readout leads with that theme and adds the other', async () => {
+  const h = mapHarness(); const picks = [];
+  try {
+    const props = {offline:true, stage:'region', locationPicking:false, observedLst:{...sample, population:peopleSample, theme:'population'},
+      regionalNodes:{type:'FeatureCollection', features:[]}, onPick:(...args) => picks.push(args)};
+    h.render(props); await flush(); const map = h.instances[0];
+    const cell = peopleSample.features[1].properties;
+    const lstHit = {id:1, source:'research-observed_lst', layer:{id:'research-observed_lst-fill'}, properties:sample.cells.features[1].properties};
+    map.hits = [lstHit];
+    map.emit('mousemove', {point:[5, 5], lngLat:{lng:104.07, lat:30.62}});
+    assert.equal(h.popups.length, 0, 'the hidden temperature fill gives no readout in the population theme');
+    map.hits = [{id:1, source:'research-population', layer:{id:'research-population-fill'}, properties:cell}];
+    map.emit('mousemove', {point:[5, 5], lngLat:{lng:104.07, lat:30.62}});
+    const [popup] = h.popups;
+    assert.equal(popup.open, true);
+    assert.deepEqual(popup.content.children.map(node => [node.tag, node.textContent]), population.gridReadout(cell, parsed.meta.scene, 'population'));
+    assert.equal(popup.content.children[0].textContent, '约 42 人');
+    assert.match(popup.content.children[4].textContent, /^当天地表温度 \d+\.\d ℃$/);
+    map.emit('click', {point:[10, 20], lngLat:{lng:104.08, lat:30.63}});
+    assert.equal(picks.length, 1); assert.equal(picks[0][1], peopleSample.features[1], 'a population cell resolves its grid');
+    h.render({...props, observedLst:{...props.observedLst, theme:'lst', cells:population.withPopulation(sample.cells, {byId:new Map([[cell.grid_id, {population:42.4}]])})}});
+    await flush();
+    map.hits = [lstHit];
+    map.emit('mousemove', {point:[5, 5], lngLat:{lng:104.07, lat:30.62}});
+    assert.equal(popup.open, true);
+    assert.equal(popup.content.children[0].textContent, lstReadout(lstHit.properties, parsed.meta.scene).value);
+    map.hits = [{...lstHit, properties:{...lstHit.properties, population:42.4}}];
+    map.emit('mousemove', {point:[6, 5], lngLat:{lng:104.07, lat:30.62}});
+    assert.equal(popup.content.children.at(-1).textContent, '居住人口估算约 42 人');
   } finally { h.dispose(); }
 });

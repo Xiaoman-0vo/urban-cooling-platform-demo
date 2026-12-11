@@ -7,6 +7,7 @@ import { validateStyleMin, createPropertyExpression, featureFilter, latest } fro
 import { GeoJSONVT } from '@maplibre/geojson-vt';
 import * as pilotPreview from '../src/pilot-preview.js';
 import * as observedLst from '../src/observed-lst.js';
+import * as population from '../src/population.js';
 
 const source = readFileSync(new URL('../src/MapCanvas.jsx', import.meta.url), 'utf8');
 const code = transformSync(source, { loader: 'jsx', jsx: 'automatic', format: 'cjs', target: 'es2022',
@@ -386,6 +387,7 @@ function harness() {
       if (name === 'react') return { useRef, useEffect };
       if (name === './pilot-preview.js') return pilotPreview;
       if (name === './observed-lst.js') return observedLst;
+      if (name === './population.js') return population;
       if (name === 'react/jsx-runtime') return { jsx: (_tag, props) => { props.ref.current = {}; return props; } };
       if (name === 'maplibre-gl') return { Map: FakeMap, setWorkerUrl: (url) => workerUrls.push(url) };
       if (name.endsWith('.css')) return {};
