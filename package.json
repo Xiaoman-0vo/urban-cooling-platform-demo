@@ -33,7 +33,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@phosphor-icons/react": "2.1.10",
     "@vitejs/plugin-react": "5.0.4",
-    "echarts": "6.0.0",
+    "echarts": "6.1.0",
     "esdk-obs-nodejs": "3.26.10",
     "jszip": "3.10.2",
     "maplibre-gl": "6.12.0",
@@ -42,10 +42,15 @@
     "react-dom": "19.2.0",
     "sirv": "3.0.2",
     "three": "0.183.2",
-    "vite": "6.4.2",
+    "vite": "6.4.6",
     "zod": "4.6.7"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
+  },
+  "overrides": {
+    "esdk-obs-nodejs": {
+      "fast-xml-parser": "5.12.1"
+    }
   }
 }

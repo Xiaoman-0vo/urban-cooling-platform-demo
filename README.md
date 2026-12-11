@@ -62,7 +62,7 @@ CLCD 2020 来源分类统计，并从网格索引定位回原工作台。可选�
 
 组件参考 sc-datav，来源版本、修改范围和 Apache-2.0 许可证见
 [第三方说明](third_party/sc-datav/NOTICE.md)。本项目继续使用原有 Vite 配置，
-新增依赖 ECharts 6.0.0 和 Three.js 0.183.2 均固定版本。
+新增依赖 ECharts 6.1.0 和 Three.js 0.183.2 均固定版本。
 
 ## 本地启动：macOS / Windows
 
