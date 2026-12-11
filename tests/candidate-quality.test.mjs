@@ -9,9 +9,9 @@ import {pilotBoxGeometry} from '../src/pilot-map.js';
 
 const catalog=await loadProjectCatalog(fileURLToPath(new URL('../',import.meta.url))),area=catalog.pilot.temperature_area;
 const context={site_id:catalog.scene.site_id,scenario_id:catalog.scene.scenario_id,planning_mode:'mapped_pilot'};
-async function fixture(){const session=newSession(context,catalog),run=planningAction=>runAgentTurn({session,context,catalog,planningAction,client:{localPlanning:true}});
+async function fixture(minimumArea=102){const session=newSession(context,catalog),run=planningAction=>runAgentTurn({session,context,catalog,planningAction,client:{localPlanning:true}});
   await run({type:'set_conditions',fields:{budget_rmb:40000,unit_cost_rmb_per_m2:300}});
-  await run({type:'generate_spatial_candidates',minimum_area_m2:102,expected_area_sha256:area.sha256});
+  await run({type:'generate_spatial_candidates',minimum_area_m2:minimumArea,expected_area_sha256:area.sha256});
   return {session,run,batch:session.pilot_searches.at(-1)};
 }
 test('candidate reading shows actual budget tradeoffs without inventing cooling or a quality rank',async()=>{
@@ -23,7 +23,8 @@ test('candidate reading shows actual budget tradeoffs without inventing cooling 
   assert.equal(JSON.stringify(session),before);
 });
 test('evaluation belongs to the exact saved candidate and stale constraints cannot become current recommendations',async()=>{
-  const {session,batch,run}=await fixture(),candidate=batch.candidates[0];
+  // Since 2026-12-02 adoption runs the policy check; the 102 m² candidate touches the pilot's simulated fire-lane line, so use 40 m² as candidate-evaluation.test.mjs does.
+  const {session,batch,run}=await fixture(40),candidate=batch.candidates[0];
   await run({type:'adopt_spatial_candidate',search_id:batch.id,candidate_id:candidate.id,expected_current_scenario_id:null});
   const scenario=session.pilot_temperature_scenarios.at(-1);
   scenario.result={baseline_lst_c:32.97,scenario_lst_c:32.996,predicted_delta_lst_c:-0.026};
