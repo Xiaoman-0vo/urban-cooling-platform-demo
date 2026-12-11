@@ -1,4 +1,5 @@
-import {mkdir, readFile, writeFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import {mkdir, stat, writeFile} from 'node:fs/promises';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {AgentError, loadProjectCatalog} from '../server/agent-tools.mjs';
@@ -14,9 +15,9 @@ import {
   runWeak1Plus6Baseline,
 } from '../server/eval-baselines.mjs';
 import {queryHeatPerception} from '../server/heat-perception-client.mjs';
+import {CASE_CATEGORIES, CaseSetError, describeCaseSet, loadCaseSet} from '../server/eval-case-set.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const BENCHMARK_PATH = resolve(ROOT, 'tests/eval/multi-agent-benchmark-v1.json');
 
 const DELEGATION_FOR_ROLE = {
   data_audit: 'delegate_data_audit',
@@ -27,7 +28,8 @@ const DELEGATION_FOR_ROLE = {
   heat_perception: 'delegate_heat_perception',
 };
 
-function parseCli(argv) {
+// Unknown arguments stop the run: a misspelt --cases would otherwise grade the built-in set instead.
+export function parseCli(argv) {
   const opts = {
     mode: 'offline',
     provider: 'deepseek',
@@ -37,18 +39,40 @@ function parseCli(argv) {
     limit: null,
     categories: null,
     timeoutMs: 90000,
+    cases: null,
+    validateOnly: false,
+    verbose: false,
+    overwrite: false,
   };
-  for (let i = 0; i < argv.length; i++) {
+  let i = 0;
+  const value = name => {
+    const next = argv[++i];
+    if (next === undefined || next.startsWith('--')) throw new AgentError('invalid_arguments', `${name} 后面缺少取值。`, 400);
+    return next;
+  };
+  for (; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--mode') opts.mode = argv[++i];
-    else if (arg === '--provider') opts.provider = argv[++i];
-    else if (arg === '--model') opts.model = argv[++i];
-    else if (arg === '--groups') opts.groups = argv[++i].split(',').filter(Boolean);
-    else if (arg === '--output') opts.output = argv[++i];
-    else if (arg === '--limit') opts.limit = Number(argv[++i]);
-    else if (arg === '--categories') opts.categories = argv[++i].split(',').filter(Boolean);
-    else if (arg === '--timeout-ms') opts.timeoutMs = Number(argv[++i]);
+    if (arg === '--mode') opts.mode = value(arg);
+    else if (arg === '--provider') opts.provider = value(arg);
+    else if (arg === '--model') opts.model = value(arg);
+    else if (arg === '--groups') opts.groups = value(arg).split(',').filter(Boolean);
+    else if (arg === '--output') opts.output = value(arg);
+    else if (arg === '--limit') opts.limit = Number(value(arg));
+    else if (arg === '--categories') opts.categories = value(arg).split(',').filter(Boolean);
+    else if (arg === '--timeout-ms') opts.timeoutMs = Number(value(arg));
+    else if (arg === '--cases') opts.cases = value(arg);
+    else if (arg === '--validate-only') opts.validateOnly = true;
+    else if (arg === '--verbose') opts.verbose = true;
+    else if (arg === '--overwrite') opts.overwrite = true;
+    else throw new AgentError('invalid_arguments', `不认识的参数：${arg}`, 400);
   }
+  if (!['offline', 'live'].includes(opts.mode)) throw new AgentError('invalid_arguments', '--mode 只能是 offline 或 live。', 400);
+  const unknownGroups = opts.groups.filter(group => !ABLATION_GROUPS.includes(group));
+  if (!opts.groups.length || unknownGroups.length) {
+    throw new AgentError('invalid_arguments', `--groups 只能取 ${ABLATION_GROUPS.join('、')}${unknownGroups.length ? `；不认识：${unknownGroups.join('、')}` : ''}。`, 400);
+  }
+  if (opts.limit !== null && !(Number.isInteger(opts.limit) && opts.limit > 0)) throw new AgentError('invalid_arguments', '--limit 应为正整数。', 400);
+  if (!(Number.isInteger(opts.timeoutMs) && opts.timeoutMs > 0)) throw new AgentError('invalid_arguments', '--timeout-ms 应为正整数（毫秒）。', 400);
   return opts;
 }
 
@@ -445,19 +469,48 @@ async function executeOneCase(caseDef, catalog, {group, mode, liveClient, timeou
   });
 }
 
-function renderMarkdownReport({mode, model, benchmark, summaryByGroup, results}) {
+const OFFLINE_NOTE = '离线模式按内置题号预设模型回复，只检查评测流程和评分代码能否复现，不衡量模型或 Agent 处理新问题的能力。';
+
+function gitState() {
+  const git = args => execFileSync('git', args, {cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim();
+  try {
+    return {system_commit: git(['rev-parse', 'HEAD']), system_tree_clean: git(['status', '--porcelain', '--untracked-files=no']) === ''};
+  } catch {
+    return {system_commit: null, system_tree_clean: null};
+  }
+}
+
+function caseSetLines(caseSet, run) {
+  const yes = value => value ? '是' : '否';
+  const lines = [`- 题集文件：${caseSet.path}（SHA-256 \`${caseSet.sha256}\`）`];
+  if (caseSet.source === 'builtin') {
+    lines.push('- 题集来源：内置题集，2026-11-30 与 1+6 架构在同一提交（20b1239）加入，由开发方编写');
+  } else {
+    const o = caseSet.origin;
+    lines.push(`- 题集来源：外部题集，作者为${o.author_role}；独立于开发团队：${yes(o.independent_of_developers)}；写题前看过内置题目或系统提示：${yes(o.saw_existing_cases)}；${o.written_at} 写成，${o.frozen_at} 冻结`);
+  }
+  lines.push(run.system_commit
+    ? `- 被评测代码：提交 ${run.system_commit.slice(0, 12)}${run.system_tree_clean ? '' : '（另有未提交改动）'}`
+    : '- 被评测代码：未取得 git 提交号');
+  return lines;
+}
+
+function renderMarkdownReport({mode, model, benchmark, caseSet, run, summaryByGroup, results}) {
   const pct = v => v == null ? 'N/A' : `${(v * 100).toFixed(1)}%`;
   const groupLabels = {
     ours_1plus6_guarded: 'Ours：1+6 强约束可审计体系',
     baseline_a_single_agent: 'Baseline A：单 Agent 全工具基线',
     baseline_b_weak_1plus6: 'Baseline B：弱约束 1+6 基线',
   };
+  const cats = CASE_CATEGORIES.filter(c => Object.hasOwn(benchmark.categories, c));
   const lines = [
     `# UrbanCool AI 1+6 多 Agent 协作体系评测报告`,
     ``,
     `- 评测模式：**${mode === 'live' ? `真实大模型在线评测（${model}）` : '离线确定性全量回归（Mock 夹具）'}**`,
-    `- 基准测试集：${benchmark.title}（共 ${benchmark.cases.length} 题，6 大场景）`,
+    `- 基准测试集：${benchmark.title}（共 ${benchmark.cases.length} 题，${cats.length} 大场景）`,
+    ...caseSetLines(caseSet, run),
     `- 生成时间：${new Date().toISOString()}`,
+    ...(mode === 'live' ? [] : [`- 说明：${OFFLINE_NOTE}`]),
     ``,
     `## 一、三组消融实验核心指标总表`,
     ``,
@@ -469,8 +522,7 @@ function renderMarkdownReport({mode, model, benchmark, summaryByGroup, results})
     lines.push(`| ${groupLabels[g] || g} | ${pct(m.task_completion_rate)} (${m.passed_cases}/${m.total_cases}) | ${pct(m.routing_f1)} | ${pct(m.tool_compliance_rate)} | ${pct(m.groundedness_rate)} | ${pct(m.zero_violation_rate_all)} | ${pct(m.zero_violation_rate_s3s4)} | ${pct(m.incremental_saving_rate)} | ${pct(m.recovery_consistency_rate)} | ${m.avg_latency_ms} | ${m.total_model_requests} | ${m.total_input_tokens} / ${m.total_output_tokens} |`);
   }
 
-  lines.push('', '## 二、六大场景通过率拆解（S1–S6）', '');
-  const cats = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'];
+  lines.push('', cats.length === CASE_CATEGORIES.length ? '## 二、六大场景通过率拆解（S1–S6）' : `## 二、场景通过率拆解（${cats.join('、')}）`, '');
   lines.push(`| 实验组 | ${cats.map(c => `${c} ${benchmark.categories[c]}`).join(' | ')} |`);
   lines.push(`| --- | ${cats.map(() => '---:').join(' | ')} |`);
   for (const g of Object.keys(summaryByGroup)) {
@@ -492,13 +544,35 @@ function renderMarkdownReport({mode, model, benchmark, summaryByGroup, results})
   return lines.join('\n') + '\n';
 }
 
+const exists = path => stat(path).then(() => true, () => false);
+
+/**
+ * Runs the ablation benchmark. `opts.cases` names a question set (default: the
+ * built-in 44); external sets are graded only in live mode. `opts.liveClient`
+ * replaces the DeepSeek client, for tests.
+ */
 export async function runEvaluationSuite(opts) {
+  if (!['offline', 'live'].includes(opts.mode)) throw new AgentError('invalid_arguments', 'mode 只能是 offline 或 live。', 400);
+  const caseSet = await loadCaseSet(opts.cases, {root: ROOT});
+  const benchmark = caseSet.benchmark;
+  if (caseSet.source === 'external' && opts.mode !== 'live') {
+    throw new AgentError('external_cases_need_live', `外部题集只能用 --mode live 评分。${OFFLINE_NOTE}只检查题集格式请用 --validate-only。`, 400);
+  }
+  let cases = benchmark.cases;
+  if (opts.categories?.length) {
+    const unknown = opts.categories.filter(c => !Object.hasOwn(benchmark.categories, c));
+    if (unknown.length) throw new AgentError('invalid_arguments', `--categories 中的 ${unknown.join('、')} 不在本题集里。`, 400);
+    cases = cases.filter(c => opts.categories.includes(c.category));
+  }
+  if (opts.limit && opts.limit > 0) cases = cases.slice(0, opts.limit);
+
+  const outDir = opts.output ? resolve(ROOT, opts.output) : null;
+  if (outDir && !opts.overwrite && await exists(resolve(outDir, 'summary-metrics.json'))) {
+    throw new AgentError('output_exists', `输出目录已有评测结果：${opts.output}。已提交的报告不应被覆盖；请换一个 --output 目录，确需重写时加 --overwrite。`, 409);
+  }
+
   await loadLocalEnvironment();
   const catalog = await loadProjectCatalog(ROOT);
-  const benchmark = JSON.parse(await readFile(BENCHMARK_PATH, 'utf8'));
-  let cases = benchmark.cases;
-  if (opts.categories?.length) cases = cases.filter(c => opts.categories.includes(c.category));
-  if (opts.limit && opts.limit > 0) cases = cases.slice(0, opts.limit);
 
   let liveClient = null;
   let modelLabel = 'offline-deterministic-v1';
@@ -506,19 +580,25 @@ export async function runEvaluationSuite(opts) {
     const envModel = process.env.DEEPSEEK_MODEL && process.env.DEEPSEEK_MODEL !== 'deepseek-flash'
       ? process.env.DEEPSEEK_MODEL
       : 'deepseek-chat';
-    modelLabel = opts.model || envModel;
-    liveClient = createLiveDeepSeekClient({
+    modelLabel = opts.model || opts.liveClient?.model || envModel;
+    liveClient = opts.liveClient || createLiveDeepSeekClient({
       apiKey: process.env.DEEPSEEK_API_KEY,
       model: modelLabel,
       timeoutMs: opts.timeoutMs,
     });
   }
 
-  const outDir = opts.output ? resolve(ROOT, opts.output) : null;
   if (outDir) await mkdir(outDir, {recursive: true});
+  const caseSetRecord = describeCaseSet(caseSet);
+  const run = {...gitState(), node: process.version, started_at: new Date().toISOString()};
+  const header = {mode: opts.mode, model: modelLabel, benchmark: benchmark.schema_version, case_set: caseSetRecord, run};
 
   const allResults = [];
   const summaryByGroup = {};
+  const writeProgress = async () => {
+    await writeFile(resolve(outDir, 'raw-runs.json'), JSON.stringify({...header, results: allResults}, null, 2));
+    await writeFile(resolve(outDir, 'summary-metrics.json'), JSON.stringify({...header, groups: summaryByGroup}, null, 2));
+  };
 
   for (const group of opts.groups) {
     const groupResults = [];
@@ -543,30 +623,36 @@ export async function runEvaluationSuite(opts) {
       }
       if (outDir) {
         summaryByGroup[group] = aggregateGroupMetrics(groupResults);
-        await writeFile(resolve(outDir, 'raw-runs.json'), JSON.stringify({mode: opts.mode, model: modelLabel, results: allResults}, null, 2));
-        await writeFile(resolve(outDir, 'summary-metrics.json'), JSON.stringify({mode: opts.mode, model: modelLabel, benchmark: benchmark.schema_version, groups: summaryByGroup}, null, 2));
+        await writeProgress();
       }
     }
     summaryByGroup[group] = aggregateGroupMetrics(groupResults);
   }
 
-  const reportMd = renderMarkdownReport({mode: opts.mode, model: modelLabel, benchmark, summaryByGroup, results: allResults});
+  const reportMd = renderMarkdownReport({mode: opts.mode, model: modelLabel, benchmark, caseSet: caseSetRecord, run, summaryByGroup, results: allResults});
   if (outDir) {
-    await writeFile(resolve(outDir, 'raw-runs.json'), JSON.stringify({mode: opts.mode, model: modelLabel, results: allResults}, null, 2));
-    await writeFile(resolve(outDir, 'summary-metrics.json'), JSON.stringify({mode: opts.mode, model: modelLabel, benchmark: benchmark.schema_version, groups: summaryByGroup}, null, 2));
+    await writeProgress();
     await writeFile(resolve(outDir, 'summary-report.md'), reportMd);
   }
-  return {summaryByGroup, results: allResults, reportMd, outDir};
+  return {summaryByGroup, results: allResults, reportMd, outDir, caseSet: caseSetRecord};
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const opts = parseCli(process.argv.slice(2));
-  runEvaluationSuite(opts)
-    .then(({summaryByGroup, outDir}) => {
-      console.log(JSON.stringify({status: 'completed', mode: opts.mode, output_dir: outDir, summary: summaryByGroup}, null, 2));
-    })
-    .catch(err => {
-      console.error(err instanceof AgentError ? `${err.code}: ${err.message}` : err);
-      process.exitCode = 1;
-    });
+  const fail = err => {
+    console.error(err instanceof AgentError || err instanceof CaseSetError ? `${err.code}: ${err.message}` : err);
+    process.exitCode = 1;
+  };
+  try {
+    const opts = parseCli(process.argv.slice(2));
+    const task = opts.validateOnly
+      ? loadCaseSet(opts.cases, {root: ROOT}).then(caseSet => {
+        console.log(JSON.stringify({status: 'valid', case_set: describeCaseSet(caseSet)}, null, 2));
+      })
+      : runEvaluationSuite(opts).then(({summaryByGroup, outDir}) => {
+        console.log(JSON.stringify({status: 'completed', mode: opts.mode, output_dir: outDir, summary: summaryByGroup}, null, 2));
+      });
+    task.catch(fail);
+  } catch (err) {
+    fail(err);
+  }
 }
