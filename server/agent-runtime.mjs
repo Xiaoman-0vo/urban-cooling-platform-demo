@@ -2,7 +2,9 @@ import {randomUUID} from 'node:crypto';
 import {Annotation,END,START,StateGraph} from '@langchain/langgraph';
 import {AgentError} from './agent-tools.mjs';
 
-export const DEFAULT_RUN_LIMITS = Object.freeze({model_requests:16,tool_calls:36,delegations:6});
+import {READ_ONLY_DELEGATIONS} from './agent-roles.mjs';
+
+export const DEFAULT_RUN_LIMITS = Object.freeze({model_requests:24,tool_calls:48,delegations:10});
 
 export function createRunBudget(overrides={}) {
   return {limits:{...DEFAULT_RUN_LIMITS,...overrides},used:{model_requests:0,tool_calls:0,delegations:0},input_tokens:0,output_tokens:0};
@@ -52,6 +54,37 @@ async function executeTools({incoming,messages,successfulTools},{context}) {
   const calls=incoming.tool_calls;
   if(calls.length>6)throw new AgentError('tool_budget_exceeded','单次响应超过6个工具请求，已停止本任务。',429);
   const nextMessages=[...messages,{role:'assistant',content:incoming.content||null,tool_calls:calls}];
+  const canParallel = role.id === 'coordinator' && calls.length >= 2 &&
+    calls.every(call => allowed.has(call.function?.name) && READ_ONLY_DELEGATIONS.has(call.function?.name)) &&
+    budget.used.tool_calls + calls.length <= budget.limits.tool_calls &&
+    budget.used.delegations + calls.length <= budget.limits.delegations;
+
+  if (canParallel) {
+    const outcomes = await Promise.all(calls.map(async call => {
+      signal?.throwIfAborted();
+      consumeBudget(budget, 'tool_calls');
+      const name = call.function?.name || 'invalid_tool';
+      let args = {}, result;
+      try {
+        args = JSON.parse(call.function.arguments);
+        result = await execute(name, args, task);
+      } catch (error) {
+        if (signal?.aborted || error?.code === 'run_budget_exceeded') throw error;
+        result = {status:'rejected',code:error instanceof AgentError?error.code:'invalid_tool_arguments',
+          message:error instanceof AgentError?error.message:'工具参数无效，未执行。'};
+      }
+      return {call, name, args, result};
+    }));
+    for (const {call, name, args, result} of outcomes) {
+      appendTrace(session,{runId,task,tool:name,args,result});
+      if(result.status!=='rejected')successfulTools++;
+      nextMessages.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(result)});
+    }
+    task.current_tool=null;
+    await checkpoint();
+    return {messages:nextMessages,successfulTools};
+  }
+
   // Calls share the current planning version. Execute them in order.
   for(const call of calls){
     signal?.throwIfAborted();

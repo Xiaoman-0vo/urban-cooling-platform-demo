@@ -11,7 +11,7 @@ export const GET_XHS_COLLECTION='get_chengdu_xhs_heat_collection';
 
 export function heatCollectionRequested(text) {
   return /微博|小红书|热感知/.test(text)&&/现在去|实时|最新|重新采集|抓取|采一批|采集/.test(text)&&
-    !/最新(?:的|一批)?(?:归档|快照)/.test(text)&&
+    !/最新(?:的|一批)?(?:归档|快照)|(?:还是|是否|是不是)实时|历史(?:归档)?回放/.test(text)&&
     !/不(?:要|用|必)|无需|别(?:查|采)/.test(text);
 }
 
@@ -22,7 +22,7 @@ export function heatPerceptionRequested(text) {
 export function heatSnapshotOnly(text) {
   return /微博.*热感知|小红书|热感知(?:归档|快照)/.test(text)&&
     /查|读取|调取|多少|几条|有哪些/.test(text)&&
-    !/不(?:要|用|必)|无需|别查|场地|网格|方案|预算|面积|费用|单价|温度/.test(text);
+    !/不(?:要|用|必)|无需|别查|场地|网格|方案|预算|面积|费用|单价|温度|匹配|语义|地点|文本|政策|公平|诊断|回放|核查/.test(text);
 }
 
 export function heatSnapshotReply(result) {

@@ -254,7 +254,7 @@ export function evaluationReadiness(decision) {
 
   if (sameFeatures) {
     response = 'same_features';
-    title = '模型输入相同，候选差异不能当作效果差异';
+    title = '模型输入相同，当前模型无法区分布局';
     detail = `完整结果共 ${completed} 个，模型输入 scenario_center 相同（${describeDeltas(items)}）。输入相同意味着不能把面积、费用或位置差异解释为降温响应差异；${distinguishable ? '即使温差显示值不同，也不能归因于输入变化。' : '模型温差按整数毫摄氏度比较也相同。'}当前结果不支持实际降温排序或施工建议。`;
   } else if (sameDelta) {
     response = 'different_features_same_delta';

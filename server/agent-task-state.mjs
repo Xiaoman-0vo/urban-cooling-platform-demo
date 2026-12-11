@@ -17,10 +17,12 @@ export function taskScope(session) {
     temperature_model_version:null};
 }
 
+const GOAL_INDEPENDENT_ROLES=new Set(['data_audit','heat_perception']);
+
 export function createTask(session,{runId,parentTaskId=null,role,instruction,model,executionKind='llm'}) {
   ensureTaskState(session);
   const task={id:randomUUID(),run_id:runId,parent_task_id:parentTaskId,agent_id:role.id,agent_name:role.name,
-    instruction,status:'running',depends_on_goal:role.id!=='data_audit',input_scope:taskScope(session),output_scope:null,
+    instruction,status:'running',depends_on_goal:!GOAL_INDEPENDENT_ROLES.has(role.id),input_scope:taskScope(session),output_scope:null,
     execution_kind:executionKind,phase:'prepare',current_tool:null,
     language_model:executionKind==='llm'?(model||'unspecified'):null,created_at:now(),finished_at:null,trace_ids:[],result:null};
   session.tasks.push(task);
@@ -47,7 +49,7 @@ export function completeTask(session,task,summary,summarySource='language_model'
   const children=session.tasks.filter(t=>t.parent_task_id===task.id);
   const statuses=traces.map(t=>t.result.status);
   let status='completed';
-  if(statuses.some(s=>['not_connected','stale_scenario','no_positive_allocation','candidate_blocked','no_feasible_candidates'].includes(s)))status='blocked';
+  if(statuses.some(s=>['not_connected','stale_scenario','no_positive_allocation','candidate_blocked','no_feasible_candidates','policy_conflict_blocked'].includes(s)))status='blocked';
   else if(statuses.some(s=>['needs_inputs','no_current_options'].includes(s)))status='needs_inputs';
   else if(task.execution_kind==='historical_temperature'&&statuses.includes('no_data'))status='no_data';
   else if(statuses.includes('no_data'))status='needs_inputs';
@@ -59,7 +61,10 @@ export function completeTask(session,task,summary,summarySource='language_model'
   const regular=traces.filter(t=>!t.tool.startsWith('delegate_'));
   const limitations=[];
   if(task.agent_id==='plan_exploration') limitations.push(session.pilot?'候选范围通过现有来源几何检查，现场和可施工性待核。':'当前仅投入配置模板，未执行空间布局搜索或可施工性验证。');
-  if(task.agent_id==='prediction_evaluation') limitations.push('本任务检查的是规划方案的预测条件。方案降温待验证。');
+  if(task.agent_id==='prediction_evaluation') limitations.push('本任务检查的是规划方案的预测条件或历史覆盖情景估算，不等同现场实测降温或人体热舒适。');
+  if(task.agent_id==='equity_accessibility') limitations.push('空间公平与人口加权公平分开表述；缺失逐格人口与出入口数据时不虚构受益人数或真实步行可达性。');
+  if(task.agent_id==='policy_control') limitations.push('未发现冲突仅反映当前已覆盖规则的检查结果；缺失正式红线边界的类别仍保持待核查。');
+  if(task.agent_id==='heat_perception') limitations.push('公开热感知归档仅作现状诊断与现场调研补充线索，不代表城市总体感受，不触发温度预测。');
   task.result={status,task_id:task.id,agent_id:task.agent_id,scope:clone(task.output_scope),summary,summary_source:summarySource,
     evidence_trace_ids:regular.map(t=>t.id),child_task_ids:children.map(t=>t.id),
     outputs:regular.map(t=>({tool:t.tool,result:compactResult(t.result)})),limitations};
@@ -67,7 +72,8 @@ export function completeTask(session,task,summary,summarySource='language_model'
 }
 
 export function failTask(session,task,error,{cancelled=false}={}) {
-  task.status=cancelled?'cancelled':'failed';task.finished_at=now();task.output_scope=taskScope(session);
+  task.status=cancelled?'cancelled':error.code==='policy_conflict_blocked'?'blocked':'failed';
+  task.finished_at=now();task.output_scope=taskScope(session);
   task.result={status:task.status,task_id:task.id,agent_id:task.agent_id,
     error:{code:error.code || 'task_failed',message:error.message || '子任务未完成。'},
     evidence_trace_ids:[...task.trace_ids],summary:'任务未完成；已执行的工具和产物保留。',summary_source:'system'};

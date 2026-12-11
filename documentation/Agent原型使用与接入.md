@@ -14,7 +14,7 @@
 npm run dev:agent
 ```
 
-打开 `http://127.0.0.1:5173/`，点击右下角“AI 规划助手”。前端仍可单独用 `npm run dev` 运行；此时如果未另启 `npm run agent:server`，AI 面板会显示服务未连接。
+打开 `http://127.0.0.1:5173/`，点击顶部右侧的“AI 规划助手”。前端仍可单独用 `npm run dev` 运行；此时如果未另启 `npm run agent:server`，AI 面板会显示服务未连接。
 
 依次尝试：
 

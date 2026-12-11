@@ -6,6 +6,7 @@ import {currentPilotPriority,priorityCoverage,priorityComparison} from '../src/p
 import {pilotSearchScope,pilotSearchIsCurrent} from '../src/pilot-search-state.js';
 import {savePilotTemperature} from './pilot-temperature.mjs';
 import {candidateEvaluationRow} from '../src/candidate-evaluation-state.js';
+import {checkPolicyCompliance} from './policy-control.mjs';
 
 export const GENERATE_PILOT_CANDIDATES='generate_pilot_spatial_candidates';
 export const ADOPT_PILOT_CANDIDATE='adopt_pilot_spatial_candidate';
@@ -83,7 +84,7 @@ export function generatePilotCandidates(session,area,{minimum_area_m2:minimum,ex
   return {status:feasible?'spatial_candidates_ready':'no_feasible_candidates',batch:structuredClone(batch)};
 }
 
-export function adoptPilotCandidate(session,area,args) {
+export function adoptPilotCandidate(session,area,args,catalog) {
   validateSource(session,area);validateGoals(session.goal);
   const batch=session.pilot_searches?.find(b=>b.id===args.search_id);
   if(!batch||batch!==session.pilot_searches.at(-1)||!pilotSearchIsCurrent(batch,session,area))
@@ -98,9 +99,28 @@ export function adoptPilotCandidate(session,area,args) {
     money(areaM2,session.goal.unit_cost_rmb_per_m2)>session.goal.budget_rmb||
     (session.goal.candidate_area_m2!=null&&areaM2>session.goal.candidate_area_m2)||protectionConflicts(b,currentPilotProtection(session).areas).length)
     throw new AgentError('spatial_candidate_invalid','候选不再满足当前约束，请重新生成。',409);
-  if(current?.change?.search_id===batch.id&&current.change.candidate_id===candidate.id)
-    return {status:'temperature_scenario_reused',scenario:structuredClone(current)};
-  const saved=savePilotTemperature(session,area,b,{forceNew:true,change:{type:'candidate_adoption',search_id:batch.id,candidate_id:candidate.id,strategies:[...candidate.strategies]}});
+  const previous = session.latest_policy_check;
+  const matches = previous?.evaluations?.some(item => item.target_id === candidate.id ||
+    JSON.stringify(item.bounds_utm) === JSON.stringify(b));
+  const associatedAction = session.candidate_policy_actions?.search_id === batch.id ? session.candidate_policy_actions.actions[candidate.id] : null;
+  const action = args.action_type ?? associatedAction ?? (matches ? previous.action_type : 'ground_greening');
+  const policy = checkPolicyCompliance(session, catalog, {candidate_id:candidate.id, action_type:action});
+  const review = policy.evaluations[0];
+  if (review.prohibited_conflicts.length) {
+    const conflicts = review.prohibited_conflicts.map(hit => `${hit.zone_name}（${hit.overlap_area_m2}㎡）`).join('、');
+    const error = new AgentError('policy_conflict_blocked', `按${policy.action_label}核查，候选与${conflicts}重叠。已保留讨论候选，请调整范围后再采用。`, 409);
+    error.policy = policy;
+    throw error;
+  }
+  const lastAdoption = current?.change;
+  if(lastAdoption?.search_id===batch.id && lastAdoption.candidate_id===candidate.id &&
+    lastAdoption.policy?.action_type===action && lastAdoption.policy.policy_sha256===policy.policy_sha256)
+    return {status:'temperature_scenario_reused',scenario:structuredClone(current),policy};
+  const saved=savePilotTemperature(session,area,b,{forceNew:true,change:{
+    type:'candidate_adoption',search_id:batch.id,candidate_id:candidate.id,strategies:[...candidate.strategies],
+    policy:{action_type:action,action_label:policy.action_label,policy_sha256:policy.policy_sha256,
+      status:policy.status,conditional_items:review.conditional_items,pending_categories:review.pending_categories},
+  }});
   const evaluated=candidateEvaluationRow(batch,candidate,area);
   if(evaluated?.evaluation.status==='complete'){
     const scenario=session.pilot_temperature_scenarios.at(-1);
@@ -108,7 +128,7 @@ export function adoptPilotCandidate(session,area,args) {
     scenario.change.candidate_evaluation_id=evaluated.evaluation.id;
     saved.scenario=structuredClone(scenario);
   }
-  return saved;
+  return {...saved,policy};
 }
 
 export function checkedPilotSearch(session,area,searchId){

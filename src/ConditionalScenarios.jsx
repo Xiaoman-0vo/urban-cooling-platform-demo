@@ -35,7 +35,7 @@ export default function ConditionalScenarios({registrations,views,drafts,otherRe
     {error&&<p role="alert">{error}</p>}
     {!registrations.length?<><p>新来源尚未接纳。原工程和已登记资料会保留。</p><button className="primary full" disabled={busy} onClick={onAdopt}>接纳26件条件来源</button></>:<p className="evidence-note">已接纳 {registrations.length} / 3 组独立来源；研究输入仍未采用。</p>}
     {!!registrations.length&&<p className="evidence-note">已有支持：{activeMode===DRAFT_MODES[0]?(views.conditional_walk_scenario_definition?'统一开放情景定义':'情景定义待接入'):(views.park_access_evidence?'7条分区与开放事实、8份网页出处':'公园制度来源待接入')}；{views.temperature_catalogue_preview?'温度公开目录候选':'温度目录待接入'}。<br/>待补：{activeMode===DRAFT_MODES[0]?'起点落位、可步行表面、过街与连通、同期温度及面积协议':'分区几何、入口对应、评价时段适用、同期温度与通行链'}。</p>}
-    {!draft?<button className="primary full" disabled={busy||!views.conditional_walk_scenario_definition} onClick={()=>onCreate(activeMode)}>创建{labels[DRAFT_MODES.indexOf(activeMode)]}草稿</button>:<>
+    {!draft?<button className={registrations.length?'primary full':'secondary full'} disabled={busy||!views.conditional_walk_scenario_definition} onClick={()=>onCreate(activeMode)}>创建{labels[DRAFT_MODES.indexOf(activeMode)]}草稿</button>:<>
       <p className="conditional-version">{labels[DRAFT_MODES.indexOf(activeMode)]} · 第{draft.version}版 · {draft.site_id}</p>
       {activeMode===DRAFT_MODES[0]?<p className="evidence-note">建筑轮廓与机动车车道外的可步行地表统一开放，保留人行道和其他可步行部分；另排除水面和已知不可步行表面。过街与连通需要明确说明，道路中心线不能当车道面。现实入口、所有权与开放时段不是该假设的统一前提。</p>:<p className="evidence-note">按分区、来源和评价时段核对开放事件。未知结束不表示永久有效；入口名称、既有标签点和受体尚未对应。这里只记录证据与待补条件。</p>}
       {field('evaluation_time','评价时间（北京时间）','datetime-local')}{field('origin_definition','起点说明')}{field('analysis_unit','评价单元说明')}
@@ -47,6 +47,6 @@ export default function ConditionalScenarios({registrations,views,drafts,otherRe
       <details><summary>草稿身份、版本与未采用值</summary><Fields value={draft}/></details><button className="primary full" disabled={busy} onClick={onSave}>保存两种情景草稿</button>
     </>}
     <button className="secondary full" disabled={busy||!registrations.length} onClick={()=>setReview(v=>!v)}>{review?'收起完整来源审阅':'审阅制度、温度与26件原件'}</button>{review&&!!registrations.length&&<Sources views={views} draft={draft}/>}
-    <div className="conditional-tabs"><button disabled={busy} onClick={()=>onExport('json')}>导出情景工程JSON</button><button disabled={busy} onClick={()=>onExport('zip')}>导出情景交接ZIP</button></div>
+    <div className="conditional-exports" role="group" aria-label="导出情景"><span>导出情景</span><button className="secondary" disabled={busy} onClick={()=>onExport('json')} aria-label="导出情景工程JSON">工程 JSON</button><button className="secondary" disabled={busy} onClick={()=>onExport('zip')} aria-label="导出情景交接ZIP">交接 ZIP</button></div>
   </section>;
 }

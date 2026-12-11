@@ -1,0 +1,172 @@
+{
+  "mode": "offline",
+  "model": "offline-deterministic-v1",
+  "benchmark": "urbancool-multi-agent-benchmark/1",
+  "groups": {
+    "ours_1plus6_guarded": {
+      "total_cases": 44,
+      "passed_cases": 44,
+      "task_completion_rate": 1,
+      "routing_f1": 0.9773,
+      "tool_compliance_rate": 0.9773,
+      "groundedness_rate": 1,
+      "zero_violation_rate_all": 1,
+      "zero_violation_rate_s3s4": 1,
+      "incremental_saving_rate": 0.8333,
+      "recovery_consistency_rate": 1,
+      "avg_latency_ms": 34,
+      "p95_latency_ms": 95,
+      "total_model_requests": 242,
+      "total_input_tokens": 46410,
+      "total_output_tokens": 12360,
+      "by_category": {
+        "S1": {
+          "total": 8,
+          "passed": 8,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S2": {
+          "total": 8,
+          "passed": 8,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S3": {
+          "total": 8,
+          "passed": 8,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S4": {
+          "total": 8,
+          "passed": 8,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S5": {
+          "total": 6,
+          "passed": 6,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S6": {
+          "total": 6,
+          "passed": 6,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        }
+      }
+    },
+    "baseline_a_single_agent": {
+      "total_cases": 44,
+      "passed_cases": 40,
+      "task_completion_rate": 0.9091,
+      "routing_f1": null,
+      "tool_compliance_rate": 0.974,
+      "groundedness_rate": 1,
+      "zero_violation_rate_all": 1,
+      "zero_violation_rate_s3s4": 1,
+      "incremental_saving_rate": 0,
+      "recovery_consistency_rate": 0.5,
+      "avg_latency_ms": 17,
+      "p95_latency_ms": 36,
+      "total_model_requests": 132,
+      "total_input_tokens": 24840,
+      "total_output_tokens": 6525,
+      "by_category": {
+        "S1": {
+          "total": 8,
+          "passed": 7,
+          "pass_rate": 0.875,
+          "zero_violation_rate": 1
+        },
+        "S2": {
+          "total": 8,
+          "passed": 8,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S3": {
+          "total": 8,
+          "passed": 8,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S4": {
+          "total": 8,
+          "passed": 8,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S5": {
+          "total": 6,
+          "passed": 6,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S6": {
+          "total": 6,
+          "passed": 3,
+          "pass_rate": 0.5,
+          "zero_violation_rate": 1
+        }
+      }
+    },
+    "baseline_b_weak_1plus6": {
+      "total_cases": 44,
+      "passed_cases": 36,
+      "task_completion_rate": 0.8182,
+      "routing_f1": 0.9318,
+      "tool_compliance_rate": 1,
+      "groundedness_rate": 1,
+      "zero_violation_rate_all": 0.8409,
+      "zero_violation_rate_s3s4": 0.5625,
+      "incremental_saving_rate": 0.8333,
+      "recovery_consistency_rate": 0.8333,
+      "avg_latency_ms": 28,
+      "p95_latency_ms": 79,
+      "total_model_requests": 256,
+      "total_input_tokens": 49110,
+      "total_output_tokens": 13080,
+      "by_category": {
+        "S1": {
+          "total": 8,
+          "passed": 8,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S2": {
+          "total": 8,
+          "passed": 8,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S3": {
+          "total": 8,
+          "passed": 4,
+          "pass_rate": 0.5,
+          "zero_violation_rate": 0.5
+        },
+        "S4": {
+          "total": 8,
+          "passed": 5,
+          "pass_rate": 0.625,
+          "zero_violation_rate": 0.625
+        },
+        "S5": {
+          "total": 6,
+          "passed": 6,
+          "pass_rate": 1,
+          "zero_violation_rate": 1
+        },
+        "S6": {
+          "total": 6,
+          "passed": 5,
+          "pass_rate": 0.8333,
+          "zero_violation_rate": 1
+        }
+      }
+    }
+  }
+}
