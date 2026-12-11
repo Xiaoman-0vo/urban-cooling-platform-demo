@@ -230,7 +230,7 @@ npm test
 
 默认测试保留包内可独立运行的地图导航、证据状态、工程兼容与 Worker 检查，另有六类内嵌证据及全登记工程 JSON/ZIP 往返测试。包内核验不等于重新证明当前研究目录中的原件仍完全一致。Mac 运行工具的本机案例在其他系统按测试定义跳过；本次实际验证的操作系统与执行结果见 `verification/`，不把未实跑 Windows 写成已验证。
 
-首次 GitHub 云端验收在 Ubuntu 24.04、Node.js 22.23.3 上完成：依赖安装和构建成功，76 项 npm 检查中 74 项通过、2 项 Mac 专用案例按定义跳过、0 项失败；8 项 Python 下载工具离线检查全部通过，Pages 部署成功。[查看运行记录](https://github.com/Xiaoman-0vo/urban-cooling-platform-demo/actions/runs/39764595820)。之后每次向 `main` 提交会重新检查和发布，PR 会先运行检查。下载工具离线检查可在根目录执行 `python3 -m unittest discover -s datasets -p 'test_download_data.py' -v`。
+首次 GitHub 云端验收在 Ubuntu 24.04、Node.js 22.23.3 上完成：依赖安装和构建成功，76 项 npm 检查中 74 项通过、2 项 Mac 专用案例按定义跳过、0 项失败；8 项 Python 下载工具离线检查全部通过，Pages 部署成功。[查看运行记录](https://github.com/Xiaoman-0vo/urban-cooling-platform-demo/actions/runs/39764595820)。之后每次向 `main` 提交会重新检查和发布。所有 PR 都会先运行检查，包括目标分支不是 `main` 的叠加 PR。除默认检查外，云端还运行 `test:agent`、`test:accounts`、`test:cloud`、`test:startup` 和 `test:topic1`。下载工具离线检查可在根目录执行 `python3 -m unittest discover -s datasets -p 'test_download_data.py' -v`。
 
 在线原型另经实际浏览器验收：首页、Worker 与展示资料加载成功，五类证据入口、工程保存/恢复、JSON 与 ZIP 导出/重开和刷新恢复均通过；48 个随源码提供的公开资源逐字节一致。[线上验收记录](verification/online-publication.json) 保留实际请求、交互、浏览器版本及一次未复现的控制台资源提示。[数据发布核查](datasets/publication-verification.json) 记录四包远端大小、GitHub SHA256 digest 和公开下载 HEAD 检查；没有为核查重复下载约 2 GB 正文。
 
