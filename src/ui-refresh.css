@@ -63,7 +63,7 @@
 
 /* ---- Batch 3: shared tokens ---- */
 :root{
-  --uc-primary:#058dd9;--uc-primary-hover:#1a9fe6;--uc-primary-border:#56cdf3;--uc-primary-text:#f7feff;
+  --uc-primary:#0478b8;--uc-primary-hover:#046ba5;--uc-primary-border:#56cdf3;--uc-primary-text:#f7feff;
   --uc-secondary-bg:#072939;--uc-secondary-hover:#0f3a4c;--uc-secondary-border:#2f6479;--uc-secondary-text:#d7ebf2;
   --uc-selected-bg:#103d4d;--uc-selected-border:#45b9ce;--uc-selected-text:#e8fbff;
   --uc-ok:#75e0ac;--uc-warn:#e0a84f;

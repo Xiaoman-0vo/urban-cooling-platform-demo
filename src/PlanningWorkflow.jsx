@@ -63,12 +63,12 @@ export default function PlanningWorkflow({open,view='path',onViewChange,accountI
     {state.active&&<p className="workflow-note">本轮协作任务正在运行，结束后重新读取进度。</p>}
     {!accountId&&<p className="workflow-note">地图资料可直接浏览。目标、版本和成果记录在本地账户工作台中保存。</p>}
     {siteReady&&data?.health&&!pilot&&<p className="workflow-note">当前场地可整理资料与现场核查记录。地图情景编辑和本地试算目前支持已登记的成都示范区。</p>}
-    <div className="workflow-body" ref={bodyRef}>
+    <div className="workflow-body" ref={bodyRef} tabIndex={0} role="region" aria-label={view==='path'?'规划路径':'方案与成果'}>
       {view==='path'?<>
         <section className="workflow-next" aria-label="建议下一步"><span>建议下一步</span><h3>{state.nextStep.title}</h3><p>{state.nextStep.detail}</p><button className="workflow-primary" disabled={disabled(state.nextStep)} onClick={()=>activate(state.nextStep)}>{state.nextStep.action}</button></section>
         <dl className="workflow-metrics"><div><dt>建设预算</dt><dd>{amount(data?.session?.goal?.budget_rmb)}<small>{data?.session?.goal?.budget_rmb!=null?'元':''}</small></dd></div><div><dt>当前情景</dt><dd>{state.currentVersion?`v${state.currentVersion}`:'待建立'}</dd></div><div><dt>空间候选</dt><dd>{{missing:'待生成',stale:'需重新生成',empty:'当前无解',current:`${state.search.count} 个候选`}[state.search.state]}</dd></div><div><dt>讨论报告</dt><dd>{{missing:'待生成',stale:'需更新',current:'当前版本'}[state.reportState]}</dd></div></dl>
         <h3 className="workflow-section-title">规划路径 <small>7 个环节</small></h3>
-        <ol className="workflow-path">{state.steps.map(step=><li key={step.id}><button className="workflow-step" data-state={step.status} aria-label={`${step.title}：${step.action}`} disabled={disabled(step)} onClick={()=>activate(step)}>
+        <ol className="workflow-path">{state.steps.map(step=><li key={step.id}><button className="workflow-step" data-state={step.status} aria-label={`${step.title}：${step.state}，${step.action}`} disabled={disabled(step)} onClick={()=>activate(step)}>
           {step.status==='saved'?<CheckCircle size={21} weight="fill"/>:step.status==='attention'?<WarningCircle size={21}/>:<Circle size={21}/>}<span><strong>{step.title}</strong><small>{step.state}</small></span><span className="workflow-step-action">{step.action}</span></button></li>)}</ol>
         {siteReady&&<button type="button" className="workflow-secondary" disabled={state.active} onClick={()=>onAction('inspection')}>整理现场核查清单</button>}
         {!siteReady&&<button type="button" className="workflow-secondary" onClick={onClose}>返回地图选址或导入资料</button>}
