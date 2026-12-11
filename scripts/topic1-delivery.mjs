@@ -45,7 +45,8 @@ async function local(){
   if(!/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]*$/.test(nodeImage))throw Error('Invalid build image.');
   const project='urbancool-t1-'+randomBytes(5).toString('hex'),origin=`http://127.0.0.1:${port}`,image=`urbancool-workbench:${project}`;
   const envFile=join(output,'local.env');
-  await writeFile(envFile,`URBANCOOL_SITE_ORIGIN=${origin}\nURBANCOOL_HTTP_PORT=${port}\nURBANCOOL_NODE_IMAGE=${nodeImage}\nURBANCOOL_IMAGE=${image}\n`);
+  // Loopback acceptance registers its own test accounts, so sign-up stays open here.
+  await writeFile(envFile,`URBANCOOL_SITE_ORIGIN=${origin}\nURBANCOOL_HTTP_PORT=${port}\nURBANCOOL_NODE_IMAGE=${nodeImage}\nURBANCOOL_IMAGE=${image}\nURBANCOOL_REGISTRATION=open\n`);
   const compose=['compose','--project-name',project,'--env-file',envFile,'-f','deploy/huawei/compose.yaml'];
   const record={schema:'urbancool-topic1-local/1',started_at:new Date().toISOString(),status:'running',scope:'local_container_only',
     project,image,node_image:nodeImage,origin,checks:{},cloud_provider_verified:false,codearts_execution_verified:false};

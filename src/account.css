@@ -44,6 +44,7 @@
 .account-primary:disabled, .account-link:disabled, .account-close:disabled { opacity: .65; cursor: wait; }
 .account-link, .account-close { border: 0; background: transparent; color: #b8ebc6; cursor: pointer; }
 .account-link { margin-top: 14px; min-height: 38px; padding: 0; text-decoration: underline; }
+.account-card .account-note { margin: 16px 0 0; font-size: 13px; }
 .account-dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; margin: auto; }
 .account-dialog::backdrop { background: #071510c4; }
 .account-dialog header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
