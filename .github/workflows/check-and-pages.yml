@@ -3,12 +3,17 @@ name: 软件检查与页面发布
 on:
   push:
     branches: [main]
+  # 所有 PR 都运行检查，包括目标分支不是 main、叠在其他功能分支上的 PR。
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  # 同一个 PR 推送新提交时，取消还没跑完的旧检查；main 上的每次推送都各自完整运行。
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -33,6 +38,8 @@ jobs:
         run: npm test
       - name: 检查 Agent 与账户工作台
         run: npm run test:agent && npm run test:accounts
+      - name: 检查云端工作台、启动流程与赛题一交付
+        run: npm run test:cloud && npm run test:startup && npm run test:topic1
       - name: 离线检查数据下载与校验工具
         run: python3 -m unittest discover -s datasets -p 'test_download_data.py' -v
       - name: 上传通过检查的静态页面
