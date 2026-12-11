@@ -1,5 +1,5 @@
 import React, {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {ArrowRight, ArrowLeft, ArrowClockwise, ArrowsOut, Buildings, CaretDown, ChatCircleDots, CheckCircle, SlidersHorizontal, Compass, DownloadSimple, FileArrowUp, FloppyDisk, FolderOpen, GearSix, Info, Leaf, ListBullets, MapPin, Minus, MoonStars, Pause, Play, Plus, Sparkle, Stack, Thermometer, WarningCircle, X} from '@phosphor-icons/react';
+import {ArrowRight, ArrowLeft, ArrowClockwise, ArrowsOut, Buildings, CaretDown, ChatCircleDots, CheckCircle, SlidersHorizontal, Compass, DownloadSimple, FileArrowUp, FloppyDisk, FolderOpen, GearSix, Info, Leaf, ListBullets, MapPin, Minus, MoonStars, Pause, Play, Plus, Sparkle, Stack, Thermometer, UsersThree, WarningCircle, X} from '@phosphor-icons/react';
 import MapCanvas from './MapCanvas.jsx';
 import {pilotPreviewCamera} from './pilot-preview.js';
 import AgentPanel from './AgentPanel.jsx';
@@ -11,7 +11,8 @@ import {createConditionalDraft,editConditionalDraft,validateConditionalDrafts} f
 import ResearchEvidence from './ResearchEvidence.jsx';
 import HeatPerceptionPanel from './HeatPerceptionPanel.jsx';
 import ObservedLstPanel, {ObservedLstLegend, ObservedLstSiteFact} from './ObservedLstPanel.jsx';
-import {DEFAULT_LST_SCREEN, OBSERVED_LST_FILE, loadObservedLst, observedLstCollections, screenObservedLst} from './observed-lst.js';
+import {DEFAULT_LST_SCREEN, OBSERVED_LST_FILE, loadObservedLst, observedLstCollections} from './observed-lst.js';
+import {POPULATION_FILE, loadPopulation, populationCollection, screenGrid, withPopulation} from './population.js';
 import PreparationEvidence from './PreparationEvidence.jsx';
 import SupplementEvidence from './SupplementEvidence.jsx';
 import SourcePreparationEvidence from './SourcePreparationEvidence.jsx';
@@ -186,7 +187,11 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
   const [loadingFile,setLoadingFile] = useState(false);
   const [observedLst,setObservedLst] = useState(null);
   const [observedLstError,setObservedLstError] = useState('');
-  const [lstScreen,setLstScreen] = useState(()=>({...DEFAULT_LST_SCREEN}));
+  const [lstScreen,setLstScreen] = useState(()=>({...DEFAULT_LST_SCREEN,minPopulation:''}));
+  const [population,setPopulation] = useState(null);
+  const [populationError,setPopulationError] = useState('');
+  // Which grid theme the region map shows: observed temperature or modelled residents.
+  const [gridTheme,setGridTheme] = useState('lst');
   const [lastExport,setLastExport] = useState(null);
   useEffect(()=>()=>{if(lastExport?.downloadUrl)URL.revokeObjectURL(lastExport.downloadUrl);},[lastExport?.downloadUrl]);
   const mapRef = useRef(null);
@@ -299,12 +304,24 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
       .catch(error=>{if(active){setObservedLst(null);setObservedLstError(error.message);}});
     return ()=>{active=false;};
   },[gridNodes]);
+  // Modelled residents are optional as well and load on their own: a failed
+  // check hides only the population theme.
+  useEffect(()=>{
+    if(!gridNodes)return undefined;
+    let active=true;
+    loadPopulation(dataUrl(POPULATION_FILE),gridNodes,{digest})
+      .then(value=>{if(active){setPopulation(value);setPopulationError('');}})
+      .catch(error=>{if(active){setPopulation(null);setPopulationError(error.message);}});
+    return ()=>{active=false;};
+  },[gridNodes]);
   const lstCollections=useMemo(()=>observedLstCollections(observedLst,gridNodes),[observedLst,gridNodes]);
-  const lstFeatureById=useMemo(()=>new Map(lstCollections.cells.features.map(feature=>[feature.properties.grid_id,feature])),[lstCollections]);
-  const lstScreenResult=useMemo(()=>screenObservedLst(observedLst,lstScreen),[observedLst,lstScreen]);
-  const observedLstLayers=useMemo(()=>({cells:lstCollections.cells,gaps:lstCollections.gaps,scene:observedLst?.meta.scene,
+  const lstCells=useMemo(()=>withPopulation(lstCollections.cells,population),[lstCollections,population]);
+  const populationCells=useMemo(()=>populationCollection(population,gridNodes,observedLst),[population,gridNodes,observedLst]);
+  const lstFeatureById=useMemo(()=>new Map(lstCells.features.map(feature=>[feature.properties.grid_id,feature])),[lstCells]);
+  const lstScreenResult=useMemo(()=>screenGrid(observedLst,population,lstScreen),[observedLst,population,lstScreen]);
+  const observedLstLayers=useMemo(()=>({cells:lstCells,gaps:lstCollections.gaps,population:populationCells,theme:gridTheme,scene:observedLst?.meta.scene,
     matches:drawer==='heat'?{type:'FeatureCollection',features:lstScreenResult.matches.map(cell=>lstFeatureById.get(cell.grid_id)).filter(Boolean)}:EMPTY_COLLECTION}),
-  [lstCollections,lstFeatureById,lstScreenResult,observedLst,drawer]);
+  [lstCells,lstCollections,populationCells,gridTheme,lstFeatureById,lstScreenResult,observedLst,drawer]);
 
   const counts = siteScene?.counts || {};
   const native = Boolean(siteScene && data?.scene && siteScene.site_id === data.scene.site_id);
@@ -857,7 +874,7 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
           <button type="button" role="menuitem" onClick={()=>{mapRef.current?.easeTo({pitch:mapRef.current.getPitch()>10?0:55,duration:600});setMapOptionsOpen(false);}}><ArrowsOut size={17}/>切换俯视与倾斜</button>
           <button type="button" role="menuitemcheckbox" aria-checked={orbit} onClick={()=>setOrbit(v=>!v)}><Play size={17}/>环视<i aria-hidden="true"/></button>
           <p>显示</p>
-          <button type="button" role="menuitemcheckbox" aria-checked={visible.observedLst!==false} onClick={()=>toggleLayer('observedLst')}><Thermometer size={17}/>地表温度<small>2022-09-28 观测</small><i aria-hidden="true"/></button>
+          <button type="button" role="menuitemcheckbox" aria-checked={visible.observedLst!==false} onClick={()=>toggleLayer('observedLst')}>{gridTheme==='population'?<UsersThree size={17}/>:<Thermometer size={17}/>}研究区网格专题<small>{gridTheme==='population'?'居住人口 · WorldPop 2022 估算':'地表温度 · 2022-09-28 观测'}</small><i aria-hidden="true"/></button>
           <button type="button" role="menuitemcheckbox" aria-checked={visible.greenFx!==false} onClick={()=>toggleLayer('greenFx')}><Sparkle size={17}/>地图光效<small>随缩放变化</small><i aria-hidden="true"/></button>
           <button type="button" role="menuitemcheckbox" aria-checked={offline} onClick={()=>{setOffline(v=>!v);setDirty(true);}}><MoonStars size={17}/>只用本地图层<i aria-hidden="true"/></button>
           {stage==='region'&&<><p>资料审阅</p>
@@ -868,7 +885,7 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
     </aside>
 
     {stage==='region' && <>
-      {visible.observedLst!==false && !agentOpen && !workflowOpen && <ObservedLstLegend parsed={observedLst} error={observedLstError} open={drawer==='heat'} onOpen={openHeat}/>}
+      {visible.observedLst!==false && !agentOpen && !workflowOpen && <ObservedLstLegend parsed={observedLst} error={observedLstError} population={population} populationError={populationError} theme={gridTheme} onTheme={setGridTheme} open={drawer==='heat'} onOpen={openHeat}/>}
       <section className={`entry-dock ${preview?'has-preview':''}`} aria-label="场地定位">
         <div className="dock-title"><MapPin size={22} weight="duotone"/><div><h2>{preview?'确认位置与范围':'定位你的研究场地'}</h2><p>{preview?`${currentName} · ${centerLabel}`:'在成都研究区点选，或输入区内坐标 / 网格编号'}</p></div><div className="scope-label">核心 <strong>100 × 100 m</strong> · 周边视图 <strong>300 × 300 m</strong></div></div>
         <div className="dock-controls"><label className="location-field"><MapPin size={20}/><input aria-label="场地位置" value={location} onChange={e=>{setLocation(e.target.value);setPreview(false);setDirty(true);}} onKeyDown={e=>{if(e.key==='Enter')locate();}} placeholder="经纬度或网格编号，例如 E4125_N33891"/></label><button className="secondary" onClick={()=>{setDeclaredCrs(false);setModal(true);}}><FileArrowUp size={20}/>导入场地资料</button><button className="primary" onClick={preview?enterSite:locate}>{preview?'进入场地':'定位并预览'}<ArrowRight size={24}/></button></div>
@@ -883,7 +900,7 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
 
     {drawer && <aside className="detail-drawer" aria-label="资料详情"><div className="drawer-heading">{stage==='site'&&(DATA_DRAWERS.has(drawer)||SITE_SUBPAGES.has(drawer))?<DrawerTabs active={drawer} onChange={changeDrawer}/>:<span className="eyebrow">{drawer==='heat'?'研究区观测':'场地资料与证据'}</span>}<button aria-label="关闭资料详情" onClick={()=>changeDrawer('')}><X size={20}/></button></div>
       {drawer==='conditional-scenarios' && <ConditionalScenarios registrations={conditionalRegistrations} views={conditionalViews} drafts={conditionalDrafts} otherRegistrations={[...preparationRegistrations,...sourcePreparationRegistrations,...geometrySourceRegistrations]} activeMode={conditionalMode} onMode={setConditionalMode} onAdopt={adoptConditionalSources} onCreate={createScenario} onEdit={editScenario} onExport={exportProject} onSave={save} busy={loadingFile} error={conditionalError}/> }
-      {drawer==='overview' && <><h2>进入场地，核查资料</h2><p className="muted">{native?'现有GIS、来源体块与已有几何描述可浏览。尚未进行物理求解。':'这里只显示当前位置已载入的资料。没有数据的图层保持空缺。'}</p><ObservedLstSiteFact parsed={observedLst} gridId={siteScene?.site_id}/>
+      {drawer==='overview' && <><h2>进入场地，核查资料</h2><p className="muted">{native?'现有GIS、来源体块与已有几何描述可浏览。尚未进行物理求解。':'这里只显示当前位置已载入的资料。没有数据的图层保持空缺。'}</p><ObservedLstSiteFact parsed={observedLst} population={population} gridId={siteScene?.site_id}/>
         {native?<><div className="stat-rows"><div><span>来源建筑 / 工作体块</span><strong>{countText(counts.building_source_count)} / {countText(counts.building_part_count)}</strong></div><div><span>核心植被裁片 / 源连通组</span><strong>{countText(counts.vegetation_fragment_count)} / {countText(counts.source_green_group_count)}</strong></div><div><span>源连通身份</span><strong>{(counts.vegetation_source_group_ids || []).join(", ")}</strong></div><div><span>分类投影面积</span><strong>{countText(counts.classified_projection_area_m2)} m²</strong></div><div><span>道路线（每个时期）</span><strong>{Object.values(counts.roads_per_snapshot || {}).map(v=>`${v}条`).join(" / ")}</strong></div></div><p className="evidence-note">3个裁片不等于3处独立绿地；53个来源建筑与54个工作体块分别计数。两期道路不合并称34条独立道路。</p></>:<div className="empty-note"><Info size={22}/><span>{imports.length?`已导入${imports[0].feature_count}个${LAYER_NAMES[imports[0].declared_role] || '资料'}要素`:'尚未载入该位置的建筑、植被或模拟结果。可导入自己的WGS84 GeoJSON资料。'}</span></div>}
         <h3>范围分别登记</h3><div className="scope-rows">{(siteScene.scope_registry || []).map(scope=><div key={scope.support_id}><i className={scope.width_m===100?'core':scope.width_m===300?'macro':'context'}/><span>{scope.width_m===100?'研究核心':scope.width_m===300?(native?'宏观一圈邻域':'周边视图'):scope.width_m===500?'微观取数准备窗':'物理求解域'}</span><strong>{scope.width_m==null?'待定义':`${scope.width_m} m`}</strong></div>)}</div><p className="evidence-note">{native?'300米不裁掉原500米包，也不作为CFD域。场地展示不扩大已验证研究范围。':'100米核心与300米周边均为显示范围预览，物理求解域须单独定义。'}</p>
         {snapshotLabels.length>0 && <label className="select-row">道路线显示时期<select value={visible.roads_snapshot || ''} onChange={e=>{setVisible(v=>({...v,roads_snapshot:e.target.value}));setDirty(true);}}><option value="">两期分别保留</option>{snapshotLabels.map(v=><option key={v}>{v}</option>)}</select></label>}
@@ -904,7 +921,7 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
       {drawer==='source-preparations' && <><h2>三组来源准备</h2>{sourcePreparationEvidence('full')}</>}
       {drawer==='geometry-sources' && <><h2>来源几何与对象</h2>{geometrySourceEvidence('full')}</>}
       {drawer==='weibo' && <><h2>热感知抽样</h2><HeatPerceptionPanel mode="full"/></>}
-      {drawer==='heat' && <ObservedLstPanel parsed={observedLst} error={observedLstError} screen={lstScreen} onScreen={change=>setLstScreen(current=>({...current,...change}))} onReset={()=>setLstScreen({...DEFAULT_LST_SCREEN})} onLocate={locateGrid} downloadUrl={dataUrl(OBSERVED_LST_FILE)}/>}
+      {drawer==='heat' && <ObservedLstPanel parsed={observedLst} error={observedLstError} population={population} populationError={populationError} result={lstScreenResult} screen={lstScreen} onScreen={change=>setLstScreen(current=>({...current,...change}))} onReset={()=>setLstScreen({...DEFAULT_LST_SCREEN,minPopulation:''})} onLocate={locateGrid} downloadUrl={dataUrl(OBSERVED_LST_FILE)} populationUrl={dataUrl(POPULATION_FILE)}/>}
       {drawer==='research' && <><h2>科研开发证据</h2>{researchEvidence('full')}</>}
       {drawer==='capabilities' && <><h2>选择下一项研究任务</h2><p className="muted">当前可进行资料检查与已有指标浏览。各科研模块须通过其输入、研究验证及软件验收。</p>{supplementEvidence('summary')}{preparationEvidence('summary')}{researchEvidence('summary')}<HeatPerceptionPanel mode="summary"/><h3>各方向应用条件</h3><div className="capability-list">{data.sourcePackage.capabilities.map(cap=><details key={cap.capability_id}><summary><span>{cap.capability_id} · {cap.question}</span><em>条件待补 / 待接入</em></summary><dl>{Object.entries(cap).filter(([key])=>!['question','capability_id'].includes(key)).map(([key,value])=><React.Fragment key={key}><dt>{key}</dt><dd>{showValue(value)}</dd></React.Fragment>)}</dl></details>)}</div><div className="goal-note"><h3>两种目标分别保存</h3><p>02：最小标准化指标距离D（无量纲）。</p><p>03：达到共同预测目标的最少新增绿色投影面积（m²），协议与独立搜索待确认。</p><p>D候选换算面积不等于面积最优。当前未执行这两种搜索。</p></div><button className="primary full" onClick={save}>保存分析准备记录 <FloppyDisk size={21}/></button></>}
       <div className="drawer-footer"><button className="secondary" disabled={loadingFile} onClick={save}><FloppyDisk size={18}/>保存</button><button className="secondary" onClick={exportProject} disabled={loadingFile}><DownloadSimple size={18}/>{loadingFile?'整理中':'导出交接'}</button></div>
