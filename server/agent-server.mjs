@@ -254,6 +254,9 @@ async function startAccounts(cookieScope) {
     defaultProvider:process.env.URBANCOOL_DEFAULT_PROVIDER||'tuned',
     maas:{baseUrl:process.env.HUAWEI_MAAS_BASE_URL,model:process.env.HUAWEI_MAAS_MODEL},
     qwen:qwenConfig(),
+    registration:process.env.URBANCOOL_REGISTRATION||'open',
+    inviteCodes:(process.env.URBANCOOL_INVITE_CODE||'').split(','),
+    trustProxy:process.env.URBANCOOL_TRUST_PROXY==='1',
   });
 }
 

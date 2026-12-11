@@ -82,6 +82,40 @@ function freezeGeometrySnapshot(value) {
   }
   return value;
 }
+const EMPTY_DEFERRED_EVIDENCE = Object.freeze({currentSupplementRegistrations:[],currentSourcePreparationRegistrations:[],currentSourcePreparationViews:{},
+  currentGeometrySourceRegistrations:[],currentGeometrySourceViews:{},currentConditionalRegistrations:[]});
+const DEFERRED_EVIDENCE_DRAWERS = new Set(['overview','versions','capabilities','supplements','source-preparations','geometry-sources','conditional-scenarios']);
+
+// These four registries are about 8 MB compressed, most of the first page load. The region map does not
+// use them, so they are fetched and verified when a data drawer first opens. Each keeps its own error.
+export async function loadDeferredEvidence(fetchText) {
+  const read=async(name,missing)=>{const response=await fetchText(name);if(!response.ok)throw new Error(missing);return parseStrictPreparationJson(await response.text());};
+  const [supplement,sourcePreparation,geometrySource,conditional]=await Promise.all([
+    (async()=>{const registrations=await read('supplement-state.json','五组成果资料尚未接入。');await verifySupplementRegistrations(registrations);return {registrations};})(),
+    (async()=>{
+      const registrations=await read('source-preparation-state.json','三组来源准备资料尚未接入。');
+      validateSourcePreparationRegistrations(registrations);
+      return {registrations,views:await verifySourcePreparationRegistrations(registrations)};
+    })(),
+    (async()=>{
+      const registrations=await read('source-geometry-state.json','来源几何与对象资料尚未接入。');
+      validateGeometrySourceRegistrations(registrations);
+      const views=await verifyGeometrySourceRegistrations(registrations);
+      return {registrations:retainVerifiedGeometryViews(views),views};
+    })(),
+    (async()=>{const registrations=await read('conditional-source-state.json','26件条件来源尚未接入。');await verifyConditionalSources(registrations);return {registrations};})(),
+  ].map(task=>task.then(value=>({value,error:''}),error=>({value:null,error:error.message}))));
+  return {
+    evidence:{
+      currentSupplementRegistrations:supplement.value?.registrations||[],
+      currentSourcePreparationRegistrations:sourcePreparation.value?.registrations||[],currentSourcePreparationViews:sourcePreparation.value?.views||{},
+      currentGeometrySourceRegistrations:geometrySource.value?.registrations||[],currentGeometrySourceViews:geometrySource.value?.views||{},
+      currentConditionalRegistrations:conditional.value?.registrations||[],
+    },
+    errors:{supplement:supplement.error,sourcePreparation:sourcePreparation.error,geometrySource:geometrySource.error,conditional:conditional.error},
+  };
+}
+
 export function retainVerifiedGeometryViews(views) {
   const registrations=Object.values(views).map(view=>{
     freezeGeometrySnapshot(view.registration);
@@ -182,6 +216,9 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
   const [importRole,setImportRole] = useState('buildings');
   const [declaredCrs,setDeclaredCrs] = useState(false);
   const [loadingFile,setLoadingFile] = useState(false);
+  const [evidenceStatus,setEvidenceStatus] = useState('idle');
+  const mountedRef = useRef(false);
+  useEffect(()=>{mountedRef.current=true;return ()=>{mountedRef.current=false;};},[]);
   const [lastExport,setLastExport] = useState(null);
   useEffect(()=>()=>{if(lastExport?.downloadUrl)URL.revokeObjectURL(lastExport.downloadUrl);},[lastExport?.downloadUrl]);
   const mapRef = useRef(null);
@@ -244,33 +281,8 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
           currentPreparationRegistration = await response.json();
           currentPreparationView = await verifyPreparationRegistration(currentPreparationRegistration);
         } catch (error) { preparationLoadError = error.message; currentPreparationRegistration = null; }
-        let currentSupplementRegistrations=[],supplementLoadError='';
-        try {const response=await fetch(dataUrl('supplement-state.json'));if(!response.ok)throw new Error('五组成果资料尚未接入。');currentSupplementRegistrations=parseStrictPreparationJson(await response.text());await verifySupplementRegistrations(currentSupplementRegistrations);}catch(error){supplementLoadError=error.message;currentSupplementRegistrations=[];}
-        let currentSourcePreparationRegistrations=[],currentSourcePreparationViews={},sourcePreparationLoadError='';
-        try {
-          const response=await fetch(dataUrl('source-preparation-state.json'));
-          if(!response.ok)throw new Error('三组来源准备资料尚未接入。');
-          currentSourcePreparationRegistrations=parseStrictPreparationJson(await response.text());
-          validateSourcePreparationRegistrations(currentSourcePreparationRegistrations);
-          currentSourcePreparationViews=await verifySourcePreparationRegistrations(currentSourcePreparationRegistrations);
-        } catch(error) {sourcePreparationLoadError=error.message;currentSourcePreparationRegistrations=[];currentSourcePreparationViews={};}
-        let currentGeometrySourceRegistrations=[],currentGeometrySourceViews={},geometrySourceLoadError='';
-        try {
-          const response=await fetch(dataUrl('source-geometry-state.json'));
-          if(!response.ok)throw new Error('来源几何与对象资料尚未接入。');
-          currentGeometrySourceRegistrations=parseStrictPreparationJson(await response.text());
-          validateGeometrySourceRegistrations(currentGeometrySourceRegistrations);
-          currentGeometrySourceViews=await verifyGeometrySourceRegistrations(currentGeometrySourceRegistrations);
-          currentGeometrySourceRegistrations=retainVerifiedGeometryViews(currentGeometrySourceViews);
-        } catch(error) {geometrySourceLoadError=error.message;currentGeometrySourceRegistrations=[];currentGeometrySourceViews={};}
-        let currentConditionalRegistrations=[],conditionalLoadError='';
-        try{const response=await fetch(dataUrl('conditional-source-state.json'));if(!response.ok)throw new Error('26件条件来源尚未接入。');currentConditionalRegistrations=parseStrictPreparationJson(await response.text());await verifyConditionalSources(currentConditionalRegistrations);}catch(error){conditionalLoadError=error.message;currentConditionalRegistrations=[];}
         if (!active) return;
-        setConditionalError(conditionalLoadError);
-        setGeometrySourceError(geometrySourceLoadError);
-        setSupplementError(supplementLoadError);
-        setSourcePreparationError(sourcePreparationLoadError);
-        setData({currentConditionalRegistrations,sourcePackage,scene,nodes,greenPoints,regionalRoads,navigationContext,studyBoundary,provinceBoundary,provinceRivers,provincePlaces,cityContext,cityBoundary,cityGreenPoints,urbanGreenPoints,cityEffects,currentResearchRegistration,currentPreparationRegistration,currentPreparationView,currentSupplementRegistrations,currentSourcePreparationRegistrations,currentSourcePreparationViews,currentGeometrySourceRegistrations,currentGeometrySourceViews});
+        setData({...EMPTY_DEFERRED_EVIDENCE,sourcePackage,scene,nodes,greenPoints,regionalRoads,navigationContext,studyBoundary,provinceBoundary,provinceRivers,provincePlaces,cityContext,cityBoundary,cityGreenPoints,urbanGreenPoints,cityEffects,currentResearchRegistration,currentPreparationRegistration,currentPreparationView});
         setResearchRegistrations(currentResearchRegistration ? [deepCopy(currentResearchRegistration)] : []);
         setResearchError(registrationError);
         setPreparationError(preparationLoadError);
@@ -283,6 +295,23 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
     load();
     return ()=>{active=false;clearTimeout(noticeTimer.current);};
   },[accountId]);
+
+  useEffect(()=>{
+    if(!data||!drawer||evidenceStatus!=='idle')return;
+    setEvidenceStatus('loading');
+    loadDeferredEvidence(name=>fetch(dataUrl(name))).then(({evidence,errors})=>{
+      if(!mountedRef.current)return;
+      setSupplementError(errors.supplement);setSourcePreparationError(errors.sourcePreparation);
+      setGeometrySourceError(errors.geometrySource);setConditionalError(errors.conditional);
+      setData(previous=>previous&&{...previous,...evidence});
+      setEvidenceStatus('ready');
+    }).catch(error=>{
+      if(!mountedRef.current)return;
+      [setSupplementError,setSourcePreparationError,setGeometrySourceError,setConditionalError].forEach(set=>set(error.message));
+      setEvidenceStatus('ready');
+    });
+  },[data,drawer,evidenceStatus]);
+  const evidenceBusy=loadingFile||evidenceStatus==='loading';
 
   const counts = siteScene?.counts || {};
   const native = Boolean(siteScene && data?.scene && siteScene.site_id === data.scene.site_id);
@@ -754,12 +783,12 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
   if(bootError) return <main className="boot"><WarningCircle size={40}/><h1>资料展示包尚未载入</h1><p>{bootError}</p><button onClick={()=>window.location.reload()}>重新载入</button></main>;
   if(!data) return <main className="boot"><Stack size={40}/><h1>正在读取本地研究资料</h1><p>核对来源、范围与场地图层</p></main>;
   const researchEvidence = mode => <ResearchEvidence registrations={researchRegistrations} currentRegistration={data.currentResearchRegistration} error={researchError} mode={mode} onOpen={()=>changeDrawer('research')} onAdopt={adoptResearchRegistration} onExportJson={()=>exportProject('json')}/>;
-  const supplementEvidence=mode=><SupplementEvidence registrations={supplementRegistrations} views={supplementViews} currentRegistrations={data.currentSupplementRegistrations||[]} error={supplementError} onAdopt={adoptSupplements} onOpen={()=>changeDrawer('supplements')} onExportJson={()=>exportProject('json')} mode={mode} busy={loadingFile}/>;
+  const supplementEvidence=mode=><SupplementEvidence registrations={supplementRegistrations} views={supplementViews} currentRegistrations={data.currentSupplementRegistrations||[]} error={supplementError} onAdopt={adoptSupplements} onOpen={()=>changeDrawer('supplements')} onExportJson={()=>exportProject('json')} mode={mode} busy={evidenceBusy}/>;
   const preparationEvidence = mode => <PreparationEvidence registrations={preparationRegistrations} currentRegistration={data.currentPreparationRegistration} currentView={data.currentPreparationView} views={preparationViews} error={preparationError} eligible={preparationEligible} mode={mode} onOpen={()=>changeDrawer('preparation')} onAdopt={adoptPreparationRegistration} onExportJson={()=>exportProject('json')}/>;
-  const sourcePreparationEvidence=mode=><SourcePreparationEvidence registrations={sourcePreparationRegistrations} views={sourcePreparationViews} currentRegistrations={data.currentSourcePreparationRegistrations||[]} currentViews={data.currentSourcePreparationViews||{}} error={sourcePreparationError} mode={mode} busy={loadingFile} onAdopt={adoptSourcePreparations} onOpen={()=>changeDrawer('source-preparations')} onExportJson={()=>exportProject('json')} onShowGroup={showSourceGroup} onHideMap={()=>{setSourceReviewGroup('');setSourceSelectedRef(null);
+  const sourcePreparationEvidence=mode=><SourcePreparationEvidence registrations={sourcePreparationRegistrations} views={sourcePreparationViews} currentRegistrations={data.currentSourcePreparationRegistrations||[]} currentViews={data.currentSourcePreparationViews||{}} error={sourcePreparationError} mode={mode} busy={evidenceBusy} onAdopt={adoptSourcePreparations} onOpen={()=>changeDrawer('source-preparations')} onExportJson={()=>exportProject('json')} onShowGroup={showSourceGroup} onHideMap={()=>{setSourceReviewGroup('');setSourceSelectedRef(null);
     setGeometryReviewGroup('');setGeometrySelectedRef(null);}} onLocate={locateSource} onError={message=>notify(message,true)} reviewGroup={sourceReviewGroup} selectedReference={sourceSelectedRef}/>;
 
-  const geometrySourceEvidence=mode=><GeometrySourceEvidence registrations={geometrySourceRegistrations} views={geometrySourceViews} currentRegistrations={data.currentGeometrySourceRegistrations||[]} currentViews={data.currentGeometrySourceViews||{}} error={geometrySourceError} mode={mode} busy={loadingFile} onAdopt={adoptGeometrySources} onOpen={()=>changeDrawer('geometry-sources')} onExportJson={()=>exportProject('json')} onShowGroup={showGeometryGroup} onHideMap={()=>{setGeometryReviewGroup('');setGeometrySelectedRef(null);}} onLocate={locateGeometry} onError={message=>notify(message,true)} onOptions={setGeometryReviewOptions} onSelectReference={selectGeometryReference} reviewGroup={geometryReviewGroup} selectedReference={geometrySelectedRef} options={geometryReviewOptions}/>;
+  const geometrySourceEvidence=mode=><GeometrySourceEvidence registrations={geometrySourceRegistrations} views={geometrySourceViews} currentRegistrations={data.currentGeometrySourceRegistrations||[]} currentViews={data.currentGeometrySourceViews||{}} error={geometrySourceError} mode={mode} busy={evidenceBusy} onAdopt={adoptGeometrySources} onOpen={()=>changeDrawer('geometry-sources')} onExportJson={()=>exportProject('json')} onShowGroup={showGeometryGroup} onHideMap={()=>{setGeometryReviewGroup('');setGeometrySelectedRef(null);}} onLocate={locateGeometry} onError={message=>notify(message,true)} onOptions={setGeometryReviewOptions} onSelectReference={selectGeometryReference} reviewGroup={geometryReviewGroup} selectedReference={geometrySelectedRef} options={geometryReviewOptions}/>;
 
   return <main className={`workspace ${stage}`}>
     <AgentPanel workspace={planningWorkspace} launcher={false} accountId={accountId} modelRevision={modelRevision} navigation={agentNavigation} onModelSettings={onModelSettings} open={agentOpen} onOpenChange={value=>{setAgentOpen(value);if(value){setPlanningWorkspace(false);setDrawer('');setWorkflowOpen(false);}}} context={{site_id:siteScene?.site_id,scenario_id:siteScene?.scenario_id,selection:{layer:selected?.layerKey || '',id:String(selected?.feature?.properties?.grid_id || selected?.feature?.properties?.merged_id || selected?.feature?.id || '')}}} onLocate={point=>{setOrbit(false);mapRef.current?.flyTo({center:point,zoom:16,pitch:35,duration:1000});}} onPreview={showPilotPreview} onMapEdit={editPilotMap}/>
@@ -836,7 +865,8 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
     </>}
 
     {drawer && <aside className="detail-drawer" aria-label="资料详情"><div className="drawer-heading">{stage==='site'&&(DATA_DRAWERS.has(drawer)||SITE_SUBPAGES.has(drawer))?<DrawerTabs active={drawer} onChange={changeDrawer}/>:<span className="eyebrow">场地资料与证据</span>}<button aria-label="关闭资料详情" onClick={()=>changeDrawer('')}><X size={20}/></button></div>
-      {drawer==='conditional-scenarios' && <ConditionalScenarios registrations={conditionalRegistrations} views={conditionalViews} drafts={conditionalDrafts} otherRegistrations={[...preparationRegistrations,...sourcePreparationRegistrations,...geometrySourceRegistrations]} activeMode={conditionalMode} onMode={setConditionalMode} onAdopt={adoptConditionalSources} onCreate={createScenario} onEdit={editScenario} onExport={exportProject} onSave={save} busy={loadingFile} error={conditionalError}/> }
+      {evidenceStatus==='loading'&&DEFERRED_EVIDENCE_DRAWERS.has(drawer)&&<p className="evidence-note" role="status">正在载入并核验来源登记（约 8 MB），完成前接纳和审阅按钮暂不可用。</p>}
+      {drawer==='conditional-scenarios' && <ConditionalScenarios registrations={conditionalRegistrations} views={conditionalViews} drafts={conditionalDrafts} otherRegistrations={[...preparationRegistrations,...sourcePreparationRegistrations,...geometrySourceRegistrations]} activeMode={conditionalMode} onMode={setConditionalMode} onAdopt={adoptConditionalSources} onCreate={createScenario} onEdit={editScenario} onExport={exportProject} onSave={save} busy={evidenceBusy} error={conditionalError}/> }
       {drawer==='overview' && <><h2>进入场地，核查资料</h2><p className="muted">{native?'现有GIS、来源体块与已有几何描述可浏览。尚未进行物理求解。':'这里只显示当前位置已载入的资料。没有数据的图层保持空缺。'}</p>
         {native?<><div className="stat-rows"><div><span>来源建筑 / 工作体块</span><strong>{countText(counts.building_source_count)} / {countText(counts.building_part_count)}</strong></div><div><span>核心植被裁片 / 源连通组</span><strong>{countText(counts.vegetation_fragment_count)} / {countText(counts.source_green_group_count)}</strong></div><div><span>源连通身份</span><strong>{(counts.vegetation_source_group_ids || []).join(", ")}</strong></div><div><span>分类投影面积</span><strong>{countText(counts.classified_projection_area_m2)} m²</strong></div><div><span>道路线（每个时期）</span><strong>{Object.values(counts.roads_per_snapshot || {}).map(v=>`${v}条`).join(" / ")}</strong></div></div><p className="evidence-note">3个裁片不等于3处独立绿地；53个来源建筑与54个工作体块分别计数。两期道路不合并称34条独立道路。</p></>:<div className="empty-note"><Info size={22}/><span>{imports.length?`已导入${imports[0].feature_count}个${LAYER_NAMES[imports[0].declared_role] || '资料'}要素`:'尚未载入该位置的建筑、植被或热结果。可导入自己的WGS84 GeoJSON资料。'}</span></div>}
         <h3>范围分别登记</h3><div className="scope-rows">{(siteScene.scope_registry || []).map(scope=><div key={scope.support_id}><i className={scope.width_m===100?'core':scope.width_m===300?'macro':'context'}/><span>{scope.width_m===100?'研究核心':scope.width_m===300?(native?'宏观一圈邻域':'周边视图'):scope.width_m===500?'微观取数准备窗':'物理求解域'}</span><strong>{scope.width_m==null?'待定义':`${scope.width_m} m`}</strong></div>)}</div><p className="evidence-note">{native?'300米不裁掉原500米包，也不作为CFD域。场地展示不扩大已验证研究范围。':'100米核心与300米周边均为显示范围预览，物理求解域须单独定义。'}</p>

@@ -15,6 +15,11 @@ services:
       URBANCOOL_COLLECTOR_MODE: disabled
       HUAWEI_MAAS_BASE_URL: ${HUAWEI_MAAS_BASE_URL:-https://api.modelarts-maas.com/openai/v1}
       HUAWEI_MAAS_MODEL: ${HUAWEI_MAAS_MODEL:-}
+      # Public deployments default to invite-only sign-up; the service refuses to start without a code.
+      URBANCOOL_REGISTRATION: ${URBANCOOL_REGISTRATION:-invite}
+      URBANCOOL_INVITE_CODE: ${URBANCOOL_INVITE_CODE:-}
+      # The port below is bound to host loopback, so only the host's reverse proxy reaches the app.
+      URBANCOOL_TRUST_PROXY: ${URBANCOOL_TRUST_PROXY:-1}
     ports:
       - "127.0.0.1:${URBANCOOL_HTTP_PORT:-5181}:5181"
     volumes:
