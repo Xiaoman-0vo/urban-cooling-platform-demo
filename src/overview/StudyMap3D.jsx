@@ -119,7 +119,7 @@ export default function StudyMap3D({boundary, nodes}) {
   return <div className="uc-study-map">
     <div className="uc-three-host" ref={host} role="img" aria-label="成都二环研究区三维轮廓与网格角色。高度统一用于展示，不表示建筑或温度。"/>
     {error && <div className="uc-map-fallback"><svg viewBox="-100 -100 200 200" role="img" aria-label="成都二环研究区平面轮廓"><path d={fallbackPath} fillRule="evenodd"/></svg><p>{error}</p></div>}
-    <div className="uc-map-controls"><label><input type="checkbox" checked={gridVisible} onChange={event=>{setGridVisible(event.target.checked);toggleGrid.current(event.target.checked);}}/>网格角色</label><button aria-label="重置总览视角" onClick={()=>reset.current()}><ArrowCounterClockwise size={15}/>重置视角</button></div>
+    <div className="uc-map-controls"><label><input type="checkbox" checked={gridVisible} onChange={event=>{setGridVisible(event.target.checked);toggleGrid.current(event.target.checked);}}/>网格角色</label><button onClick={()=>reset.current()}><ArrowCounterClockwise size={15}/>重置视角</button></div>
     <div className="uc-map-key">{GRID_ROLES.map(role=><span key={role.key}><i style={{background:role.color}}/>{role.name}</span>)}</div>
     <p className="uc-map-caption">2021 OSM 来源边界 · 米制投影 EPSG:32648<br/>高度统一用于展示 · 拖动旋转 / 滚轮缩放</p>
   </div>;
