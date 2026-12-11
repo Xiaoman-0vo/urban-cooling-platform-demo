@@ -1,3 +1,5 @@
+import {createHash,timingSafeEqual} from 'node:crypto';
+import {isIP} from 'node:net';
 import {AgentError} from './agent-tools.mjs';
 import {openAccountDatabase,credentials,loginToken,sessionCookie,accountCookieName} from './account-database.mjs';
 import {createDeepSeekClient} from './project-agent.mjs';
@@ -21,7 +23,39 @@ function allowedEndpoints(values) {
   }))];
 }
 
-export function createAccountService({filename,cookieScope=filename,secureCookie=false,qwen={},maas={},defaultProvider='tuned',endpoints=[],mcpPresets=new Map(),fetchImpl=fetch}) {
+export const REGISTRATION_MODES=['open','invite','closed'];
+const digest=value=>createHash('sha256').update(value,'utf8').digest();
+
+function registrationPolicy(mode,inviteCodes) {
+  if(!REGISTRATION_MODES.includes(mode))
+    throw new Error('URBANCOOL_REGISTRATION 只能是 open、invite 或 closed。');
+  const codes=[...new Set(inviteCodes.map(code=>String(code).trim()).filter(Boolean))];
+  if(mode==='invite'&&!codes.length)
+    throw new Error('邀请注册需要配置 URBANCOOL_INVITE_CODE。');
+  if(codes.some(code=>code.length<12||code.length>128))
+    throw new Error('每个邀请码需为 12 至 128 个字符。');
+  return {mode,digests:codes.map(digest)};
+}
+
+function inviteAccepted(policy,value) {
+  if(typeof value!=='string'||!value.trim())return false;
+  const actual=digest(value.trim());
+  // Compare against every code so the time taken does not reveal which one matched.
+  return policy.digests.reduce((matched,expected)=>timingSafeEqual(actual,expected)||matched,false);
+}
+
+// Behind exactly one trusted reverse proxy the client is the right-most X-Forwarded-For entry.
+export function clientAddress(request,trustProxy=false) {
+  if(trustProxy){
+    const forwarded=String(request.headers['x-forwarded-for']||'').split(',').map(item=>item.trim()).filter(Boolean).at(-1);
+    if(forwarded&&isIP(forwarded))return forwarded;
+  }
+  return request.socket.remoteAddress;
+}
+
+export function createAccountService({filename,cookieScope=filename,secureCookie=false,qwen={},maas={},defaultProvider='tuned',endpoints=[],mcpPresets=new Map(),fetchImpl=fetch,
+  registration='open',inviteCodes=[],trustProxy=false}) {
+  const policy=registrationPolicy(registration,inviteCodes);
   const compatibleEndpoints=allowedEndpoints(endpoints);
   if(!['tuned','base','local'].includes(defaultProvider))throw new Error('默认模型可配置为 tuned、base 或 local。');
   let maasUrl;try{maasUrl=new URL(maas.baseUrl||HUAWEI_MAAS_ENDPOINT);}catch{throw new Error('华为云 MaaS 地址无效。');}
@@ -121,11 +155,16 @@ export function createAccountService({filename,cookieScope=filename,secureCookie
       const {method}=request;
       const token=loginToken(request,cookieName);
       if(path==='/account'&&method==='GET')
-        return json(response,200,{enabled:true,user:db.currentUser(token)||null});
+        return json(response,200,{enabled:true,user:db.currentUser(token)||null,registration:policy.mode});
       if((path==='/account/register'||path==='/account/login')&&method==='POST'){
-        loginLimit(request.socket.remoteAddress);
-        const entry=credentials(await body(request));
+        loginLimit(clientAddress(request,trustProxy));
         const registration=path.endsWith('/register');
+        if(registration&&policy.mode==='closed')
+          throw new AgentError('registration_closed','此部署暂不开放注册，请联系管理员开通账户。',403);
+        const payload=await body(request);
+        if(registration&&policy.mode==='invite'&&!inviteAccepted(policy,payload.invite_code))
+          throw new AgentError('invite_required','邀请码不正确。请向项目组索取邀请码。',403);
+        const entry=credentials(payload);
         const user=registration?await db.register(entry):await db.login(entry);
         db.endSession(token);
         response.setHeader('Set-Cookie',sessionCookie(db.startSession(user.id),secureCookie,cookieName));

@@ -13,8 +13,9 @@ const modelChoices=[
   ['compatible','兼容 API'],
 ];
 
-function AccountLogin({onLogin}) {
+function AccountLogin({onLogin,registration='open'}) {
   const [register,setRegister]=useState(false);
+  const invite=registration==='invite';
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   async function submit(event) {
@@ -28,7 +29,7 @@ function AccountLogin({onLogin}) {
     setBusy(true);setError('');
     try {
       const {user}=await accountRequest(register?'/account/register':'/account/login',{
-        method:'POST',body:{username:values.username,password:values.password}
+        method:'POST',body:{username:values.username,password:values.password,...(register&&invite?{invite_code:values.invite_code}:{})}
       });
       onLogin(user);
     }catch(error){setError(error.message);}
@@ -44,12 +45,15 @@ function AccountLogin({onLogin}) {
         <label>密码<input name="password" type="password" autoComplete={register?'new-password':'current-password'}
           minLength={register?12:undefined} maxLength={128} placeholder={register?'至少 12 个字符':undefined} required/></label>
         {register&&<label>确认密码<input name="confirm" type="password" autoComplete="new-password" required/></label>}
+        {register&&invite&&<label>邀请码<input name="invite_code" autoComplete="off" maxLength={128} placeholder="向项目组索取" required/></label>}
         {error&&<p className="account-error" role="alert">{error}</p>}
         <button className="account-primary" disabled={busy} type="submit">{busy?'正在提交…':register?'注册并登录':'登录'}</button>
       </form>
-      <button className="account-link" type="button" disabled={busy} onClick={()=>{setRegister(!register);setError('');}}>
-        {register?'已有账户，去登录':'注册新账户'}
-      </button>
+      {registration==='closed'
+        ?<p className="account-note">此部署暂不开放注册，需要账户请联系项目组。</p>
+        :<button className="account-link" type="button" disabled={busy} onClick={()=>{setRegister(!register);setError('');}}>
+          {register?'已有账户，去登录':invite?'有邀请码？注册新账户':'注册新账户'}
+        </button>}
     </section>
   </main>;
 }
@@ -200,7 +204,7 @@ export function AccountWorkspace() {
     <button className="account-primary" onClick={()=>{setBootError('');setAttempt(value=>value+1);}}>重试</button></section></main>;
   if(!status)return <main className="account-page"><p role="status">正在连接 UrbanCool…</p></main>;
   if(!status.enabled)return <App/>;
-  if(!status.user)return <AccountLogin onLogin={user=>setStatus({enabled:true,user})}/>;
+  if(!status.user)return <AccountLogin registration={status.registration} onLogin={user=>setStatus(previous=>({...previous,enabled:true,user}))}/>;
   const {user}=status;
   return <>
     <App key={user.id} account={user} modelRevision={modelRevision} onModelSettings={()=>setSettingsOpen(true)}
@@ -208,6 +212,6 @@ export function AccountWorkspace() {
         onClick={()=>setSettingsOpen(true)}><Gear size={21}/></button>}/>
     {settingsOpen&&<ModelSettings user={user} onClose={()=>setSettingsOpen(false)}
       onSaved={()=>{setSettingsOpen(false);setModelRevision(value=>value+1);}}
-      onLogout={()=>{setSettingsOpen(false);setStatus({enabled:true,user:null});}}/>}
+      onLogout={()=>{setSettingsOpen(false);setStatus(previous=>({...previous,enabled:true,user:null}));}}/>}
   </>;
 }
