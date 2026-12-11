@@ -26,7 +26,7 @@ export function ObservedLstLegend({parsed, error, open, onOpen}) {
 
 function CellList({cells, label, onLocate}) {
   return <ol className="lst-cells" aria-label={label}>{cells.map(cell => <li key={cell.grid_id}>
-    <button type="button" onClick={() => onLocate(cell.grid_id)} aria-label={`定位网格 ${cell.grid_id}：地表温度 ${formatLst(cell.lst_c)} 摄氏度，不透水面 ${formatCover(cell.impervious_pct)}，树木灌木 ${formatCover(cell.tree_shrub_pct)}`}>
+    <button type="button" onClick={() => onLocate(cell.grid_id)} title="在地图上定位这个网格">
       <i className="lst-swatch" style={{background:lstColorAt(cell.lst_c)}} aria-hidden="true"/>
       <strong>{formatLst(cell.lst_c)}<small>℃</small></strong>
       <span><b>{cell.grid_id}</b><small>不透水 {formatCover(cell.impervious_pct)} · 树木/灌木 {formatCover(cell.tree_shrub_pct)}</small></span>
