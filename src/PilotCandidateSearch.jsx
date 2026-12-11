@@ -48,12 +48,12 @@ export default function PilotCandidateSearch({session,area,busy,temperatureConfi
           <header><span className="candidate-number">0{index+1}</span><div><h6>{c.strategies.map(s=>SEARCH_STRATEGIES[s]).join(' / ')}</h6><span>{adopted?'已保存为当前方案':'空间与费用候选'}</span></div></header>
           <dl><div><dt>改造面积</dt><dd>{fmt.format(c.area_m2)}<small>㎡</small></dd></div><div><dt>假设建设费</dt><dd>{fmt.format(c.cost_rmb)}<small>元</small></dd></div></dl>
           <p>预算余量 {fmt.format(quality.remainingBudget)} 元 · {quality.prioritySet?`优先覆盖 ${fmt.format(c.priority_overlap_m2)}㎡`:'未设优先区'}</p>
-          <details><summary>条件检查与适用范围</summary><p>{quality.status} · 占登记区 {fmt.format(quality.registeredAreaShare)}%。{quality.protectionSet?'避开已登记保留区。':'尚未登记保留区，现场保护条件待核查。'}</p><p>{quality.temperatureSummary}</p></details>
+          <details><summary>条件检查与适用范围</summary><p>{quality.status} · 占登记区 {fmt.format(quality.registeredAreaShare)}%，约占所在 100 米网格（1 公顷）的 {fmt.format(c.area_m2/100)}%，温度评价只看到这一覆盖比例的变化。{quality.protectionSet?'避开已登记保留区。':'尚未登记保留区，现场保护条件待核查。'}</p><p>{quality.temperatureSummary}</p></details>
           <div className="pilot-temperature-actions"><button type="button" className="agent-locate" disabled={busy} onClick={()=>view(c,index)}>地图查看候选 {index+1}</button><button type="button" className="agent-primary" disabled={busy||!fresh||adopted||!quality.valid} onClick={()=>adopt(c,index)}>{adopted?'已保存':`采用候选 ${index+1}`}</button></div>
           {adopted&&!current.result&&<button type="button" className="agent-text-button" disabled={busy||!fresh||!temperatureConfigured} onClick={()=>onEvaluate(current.id)}>评价已保存方案</button>}
         </article>;
       })}</div></>}
-      <p className="planning-model-boundary">评价把改造面积转为100米网格内的覆盖比例；同面积的不同摆放暂不能区分。现场权属、植栽条件、人体热舒适和实际受益人口仍待核查。</p>
+      <p className="planning-model-boundary">评价把改造面积转为100米网格内的覆盖比例；同面积的不同摆放暂不能区分。V3 模型卡把改造方案的实际降温量列为不适用，单格温差的小数位也不代表精度。要比较哪些片区更值得先做，请用首页的地表温度观测和片区筛选。现场权属、植栽条件、人体热舒适和实际受益人口仍待核查。</p>
     </>}
   </section>;
 }

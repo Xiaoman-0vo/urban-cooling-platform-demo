@@ -137,3 +137,7 @@ scene.layers中的15层包含core、context、macro_context300、建筑、植被
 | ZIP | `街区交接_E4125_N33891_2026-10-05T19-11-03-041Z.zip` | 818,162 | `ed14b2ee14efb33bb8a0360189917e1c6e49e706fdd56fa3a4858e71efff97bf` |
 
 新增登记、双登记保存导出及重开以[科研状态接入记录](科研状态接入_20261006.md)分版本记录。其他软件证据见[验收记录](验收记录.json)、[界面核查](design-qa.md)及[独立复核](tests/独立复核.md)。这些结果只确认所记录的软件操作，不能作为A01—A21全部完成、研究应用验证或公开部署完成的依据。
+
+## 研究区地表温度观测（派生文件，2026-12-11）
+
+[public/data/observed_lst_v3_20220928.json](public/data/observed_lst_v3_20220928.json) 是新增派生文件，版本 `observed-lst-v3-20220928-v1`，不属于上述 24 项原件或原场景显示文件。它逐行复制 V3 运行包（提交 `658da54`）中 2022-09-28 Landsat 9 一景的 5,059 个网格观测值与 UBGG 覆盖比例，没有模型输出、插值或补值。源文件哈希、缺测分类与重新生成方法见 [OBSERVED_LST_DATA_SOURCES.md](public/data/OBSERVED_LST_DATA_SOURCES.md)。
