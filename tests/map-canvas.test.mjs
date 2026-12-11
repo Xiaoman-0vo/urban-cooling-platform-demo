@@ -6,6 +6,7 @@ import { transformSync } from 'esbuild';
 import { validateStyleMin, createPropertyExpression, featureFilter, latest } from '@maplibre/maplibre-gl-style-spec';
 import { GeoJSONVT } from '@maplibre/geojson-vt';
 import * as pilotPreview from '../src/pilot-preview.js';
+import * as observedLst from '../src/observed-lst.js';
 
 const source = readFileSync(new URL('../src/MapCanvas.jsx', import.meta.url), 'utf8');
 const code = transformSync(source, { loader: 'jsx', jsx: 'automatic', format: 'cjs', target: 'es2022',
@@ -384,6 +385,7 @@ function harness() {
     require: (name) => {
       if (name === 'react') return { useRef, useEffect };
       if (name === './pilot-preview.js') return pilotPreview;
+      if (name === './observed-lst.js') return observedLst;
       if (name === 'react/jsx-runtime') return { jsx: (_tag, props) => { props.ref.current = {}; return props; } };
       if (name === 'maplibre-gl') return { Map: FakeMap, setWorkerUrl: (url) => workerUrls.push(url) };
       if (name.endsWith('.css')) return {};

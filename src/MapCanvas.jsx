@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {attachPilotPreviewOverlay} from './pilot-preview.js';
+import {LST_FILL_OPACITY, LST_NO_DATA_COLOR, LST_NO_DATA_OPACITY, lstFillColor, lstReadout} from './observed-lst.js';
 
 // v6 ships a module worker plus its shared module. Serve the official, versioned
 // files from this app: Vite's optimized dependency URL is not a worker asset,
@@ -153,7 +154,7 @@ export function roadSnapshot(data, requested) {
 /** Build categorical input layers only; no generated trees, contours or heat output. */
 export const GEOMETRY_SVF_STOPS = Object.freeze([[0, '#440154'], [0.25, '#3b528b'], [0.5, '#21918c'], [0.75, '#5ec962'], [1, '#fde725']]);
 export function researchDescriptors({ sceneLayers = {}, regionalNodes, regionalGreenPoints, regionalRoads, cityGreenPoints, urbanGreenPoints, cityBoundary, cityEffects, browseRegion = '成都', provinceBoundary, provinceRivers, provincePlaces, studyBoundary, studyReferenceCenter, residenceCandidates, sourceReviewCollections = {}, geometryReviewCollections = {}, planningPilotPreview,
-  center, stage = 'region', visible = {} }) {
+  observedLst = {}, center, stage = 'region', visible = {} }) {
   const items = [];
   const add = (key, data, layers, toggle = key) => {
     const active = visible[toggle] !== false && visible[key] !== false;
@@ -225,6 +226,25 @@ export function researchDescriptors({ sceneLayers = {}, regionalNodes, regionalG
     paint: { 'line-color': '#426f7c', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.15, 16, 0.7],
       'line-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.12, 16, 0.5] },
   }]);
+  // One observed Landsat overpass on the existing grid, region stage only.
+  // Inside cells without a value keep a faint neutral fill: never interpolated.
+  const lstDisplay = { observedLst: { scene: '2022-09-28 Landsat 9', modelOutput: false, interpolated: false } };
+  add('observed_lst_gaps', observedLst.gaps, [{ ...fill(LST_NO_DATA_COLOR, LST_NO_DATA_OPACITY), metadata: lstDisplay }], 'observedLst');
+  add('observed_lst', observedLst.cells, [{ id: 'fill', type: 'fill', metadata: lstDisplay, paint: {
+    'fill-color': lstFillColor(), 'fill-opacity': LST_FILL_OPACITY,
+  } }, { id: 'grid', type: 'line', minzoom: 13, metadata: lstDisplay, paint: {
+    'line-color': '#07111a', 'line-width': 0.6,
+    'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 15, 0.55],
+  } }], 'observedLst');
+  // Screening results: a dark casing and a light line read on every ramp colour.
+  add('observed_lst_matches', observedLst.matches, [{ id: 'casing', type: 'line', paint: {
+    'line-color': '#06171f', 'line-width': 3.2, 'line-opacity': 0.9,
+  } }, line('#f4fbff', 1.3)], 'observedLst');
+  if (stage !== 'region') {
+    for (const item of items.filter(item => item.key.startsWith('observed_lst'))) {
+      for (const layer of item.layers) layer.layout.visibility = 'none';
+    }
+  }
   // A controlled copy of historical source lines is a regional reference only.
   // Keep it separate from site roads and out of the object-picking priority.
   add('regional_roads', regionalRoads, [{
@@ -369,9 +389,12 @@ export function researchDescriptors({ sceneLayers = {}, regionalNodes, regionalG
   add('receptors', sceneLayers.receptors, [{ id: 'point', type: 'circle', paint: {
     'circle-radius': 4.5, 'circle-color': '#d8e4ed', 'circle-stroke-color': '#567685', 'circle-stroke-width': 1.5,
   } }]);
+  // The amber core outline gets a dark casing so it stays legible on the temperature fill.
   for (const [key, color, dash] of [
     ['context', '#9caebd', [4, 3]], ['macro_context300', '#47bbd1', [2, 2]], ['core', '#f1b756', null],
-  ]) add(key, sceneLayers[key], [line(color, key === 'core' ? 2 : 1.2, dash)], 'bounds');
+  ]) add(key, sceneLayers[key], [...(key === 'core' ? [{ id: 'casing', type: 'line', paint: {
+    'line-color': '#06171f', 'line-width': 5, 'line-opacity': 0.8,
+  } }] : []), line(color, key === 'core' ? 2 : 1.2, dash)], 'bounds');
   add('study_boundary', studyBoundary, [{ ...fill('#45d9a1', 0.06), metadata: {
     selectionGate: { role: 'existing_operational_study_boundary', scientificAdmission: false },
   } }, { id: 'glow', type: 'line', paint: {
@@ -683,6 +706,8 @@ export default function MapCanvas(props) {
       }
       return feature.toJSON?.() ?? feature;
     };
+    // A temperature cell stands for its grid when the grid outlines are hidden.
+    const gridAt = (point) => query(point, ['regional'])[0] ?? query(point, ['observed_lst'])[0];
     const clicked = (event) => {
       if (!styleReady.current) return;
       if (current.current.onPilotPoint) {
@@ -704,7 +729,7 @@ export default function MapCanvas(props) {
       // A fresh Chengdu choice uses the clicked coordinate, including over
       // a light, without substituting a display cluster's centre.
       if (current.current.stage !== 'site' && current.current.locationPicking && map.getZoom() >= 10) {
-        const grid = query(event.point, ['regional'])[0];
+        const grid = gridAt(event.point);
         current.current.onPick?.([event.lngLat.lng, event.lngLat.lat], grid ? original(grid) : null);
         return;
       }
@@ -728,24 +753,52 @@ export default function MapCanvas(props) {
       // Site inspection must never replace the loaded scene with a new location.
       // Only the region stage interprets a map click as a location/grid pick.
       if (current.current.stage !== 'site') {
-        const grid = query(event.point, ['regional'])[0];
+        const grid = gridAt(event.point);
         current.current.onPick?.([event.lngLat.lng, event.lngLat.lat], grid ? original(grid) : null);
       }
     };
+    // Hover readout for observed temperature cells. The same values are listed in
+    // the temperature drawer and the downloadable file, so hover never gates them.
+    let readout = null;
+    let readoutBody = null;
+    let readoutKey = '';
+    const hideReadout = () => { readoutKey = ''; readout?.remove(); };
     const hovered = (event) => {
+      const objects = query(event.point, PICK_PRIORITY).length;
       map.getCanvas().style.cursor = current.current.onPilotPoint ? 'crosshair' :
-        query(event.point, PICK_PRIORITY).length ? 'pointer' : current.current.locationPicking ? 'crosshair' : '';
+        objects ? 'pointer' : current.current.locationPicking ? 'crosshair' : '';
+      const cell = !objects && !current.current.onPilotPoint && current.current.stage === 'region'
+        ? query(event.point, ['observed_lst'])[0] : null;
+      if (!cell) { hideReadout(); return; }
+      readout ??= new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: 'lst-readout', offset: 14, maxWidth: '260px' });
+      readoutBody ??= document.createElement('div');
+      const picking = Boolean(current.current.locationPicking);
+      const key = `${cell.properties?.grid_id}|${picking}`;
+      if (key !== readoutKey) {
+        readoutKey = key;
+        const text = lstReadout(cell.properties, current.current.observedLst?.scene);
+        // Grid IDs and labels are data: set them as text, never as HTML.
+        readoutBody.replaceChildren(...[['strong', text.value], ['span', text.label], ['span', text.grid], ['span', text.cover],
+          ...(picking ? [['small', '点击预览此网格']] : [])].map(([tag, value]) => {
+          const node = document.createElement(tag); node.textContent = value; return node;
+        }));
+        readout.setDOMContent(readoutBody);
+      }
+      readout.setLngLat(event.lngLat);
+      if (!readout.isOpen()) readout.addTo(map);
     };
     map.on('style.load', loaded);
     map.on('error', errorHandler);
     map.on('click', clicked);
     map.on('mousemove', hovered);
+    map.on('mouseout', hideReadout);
     return () => {
       alive.current = false;
       styleReady.current = false;
       mapRef.current = null;
       map.off('style.load', loaded); map.off('error', errorHandler);
-      map.off('click', clicked); map.off('mousemove', hovered);
+      map.off('click', clicked); map.off('mousemove', hovered); map.off('mouseout', hideReadout);
+      readout?.remove();
       map.remove();
       sourceData.current.clear();
       pendingSources.current.clear();
@@ -773,7 +826,7 @@ export default function MapCanvas(props) {
     props.cityGreenPoints, props.urbanGreenPoints, props.cityBoundary, props.cityEffects, props.browseRegion,
     props.provinceBoundary, props.provinceRivers, props.provincePlaces, props.studyBoundary, props.studyReferenceCenter,
     props.residenceCandidates, props.sourceReviewCollections, props.geometryReviewCollections, props.planningPilotPreview,
-    props.stage, props.visible, pivot?.[0], pivot?.[1]]);
+    props.observedLst, props.stage, props.visible, pivot?.[0], pivot?.[1]]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -865,6 +918,6 @@ export default function MapCanvas(props) {
   }, [props.orbit, pivot?.[0], pivot?.[1]]);
 
   return <div ref={containerRef} className="map-canvas" role="region"
-    aria-label="成都全域植被光效与研究场地地图；仅高亮研究区可定位场地"
+    aria-label="成都全域地图：研究区地表温度、植被光效与研究场地；仅高亮研究区可定位场地"
     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', background: '#07111a' }} />;
 }
