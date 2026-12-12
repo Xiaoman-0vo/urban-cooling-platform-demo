@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowUp, ArrowClockwise, CheckCircle, DownloadSimple, MapPin, Sparkle, WarningCircle, X} from '@phosphor-icons/react';
 import './agent.css';
+import './agent-light-theme.css';
 import './planning-workbench.css';
 import AgentTasks from './AgentTasks.jsx';
 import AgentEvidence from './AgentEvidence.jsx';

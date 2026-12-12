@@ -29,7 +29,7 @@ export default function AgentTasks({session,agents,onEvidence}) {
   const [visibleCount,setVisibleCount]=useState(8);
   const tasks=session?.tasks || [];
   const roots=tasks.filter(task=>!task.parent_task_id).reverse();
-  return <div className="agent-task-list" aria-label="多 Agent 协作任务">
+  return <section className="agent-task-list" aria-label="多 Agent 协作任务">
     {!roots.length&&<div className="agent-empty">发出请求后，可以在这里查看执行步骤和依据。</div>}
     {roots.slice(0,visibleCount).map(root=>{
       const children=tasks.filter(task=>task.parent_task_id===root.id);
@@ -60,11 +60,11 @@ export default function AgentTasks({session,agents,onEvidence}) {
             {task.result?.summary&&<div className="agent-task-summary"><small>{task.result.summary_source==='language_model'?'模型摘要 · 数值请核对工具结果':'系统记录'}</small><p>{task.result.summary}</p></div>}
             {task.result?.error?.message&&<p className="agent-task-limitation">{task.result.error.message}</p>}
             {task.result?.limitations?.map(note=><p className="agent-task-limitation" key={note}>{note}</p>)}
-            {task.result&&<details className="agent-task-result"><summary>结构化结果与依据</summary><pre>{JSON.stringify(task.result,null,2)}</pre></details>}
+            {task.result&&<details className="agent-task-result"><summary>结构化结果与依据</summary><pre tabIndex={0}>{JSON.stringify(task.result,null,2)}</pre></details>}
           </details>
         </li>)}</ol>}
         {(root.trace_ids.length>0||children.some(task=>task.trace_ids.length>0))&&<button type="button" className="agent-locate" onClick={()=>onEvidence(root.run_id)}>查看本轮依据</button>}
-        <details className="agent-task-result"><summary>任务标识与版本</summary><pre>{JSON.stringify({任务:root.id,运行:root.run_id,输入:root.input_scope,输出:root.output_scope,开始:root.created_at,结束:root.finished_at},null,2)}</pre></details>
+        <details className="agent-task-result"><summary>任务标识与版本</summary><pre tabIndex={0}>{JSON.stringify({任务:root.id,运行:root.run_id,输入:root.input_scope,输出:root.output_scope,开始:root.created_at,结束:root.finished_at},null,2)}</pre></details>
       </article>;
     })}
     {roots.length>visibleCount&&<button type="button" className="agent-locate" onClick={()=>setVisibleCount(value=>value+8)}>显示更早任务</button>}
@@ -74,5 +74,5 @@ export default function AgentTasks({session,agents,onEvidence}) {
         <strong>{role.name}</strong><p>{role.purpose}</p>
       </div>)}</div>
     </details>
-  </div>;
+  </section>;
 }
