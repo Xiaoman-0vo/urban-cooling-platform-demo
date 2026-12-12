@@ -8,9 +8,11 @@ const agentCss=read('agent.css'),lightCss=read('agent-light-theme.css'),workbenc
 // 或浅色外观由 ui-refresh.css / agent-light-theme.css 手调规则提供的选择器。
 const NOT_IN_WORKBENCH=['.agent-launcher','.pilot-map-preview','.agent-quick-actions','.agent-weibo-','.agent-collection-',
   '.agent-service-note','.candidate-reading-guide','.agent-panel','.agent-primary','.agent-locate','.agent-report-link','.agent-composer form>button'];
-// planning-workbench.css 中服务深色 AI 助手面板、或被 ui-refresh.css 提示样式接管的规则。
-const DARK_PANEL_OR_OVERRIDDEN=['.agent-candidate-context','.planning-workbench .planning-model-boundary'];
+// 被 ui-refresh.css 提示样式（:not(#_)）接管、颜色不生效的规则。
+const OVERRIDDEN=['.planning-workbench .planning-model-boundary'];
 const WORST_LIGHT_SURFACE=[0xe8,0xef,0xeb];
+// 深色 AI 助手面板里最浅的底色（卡片、空间搜索区块）；落图试点组件在两种面板中共用。
+const LIGHTEST_DARK_SURFACE=[0x17,0x36,0x3d];
 
 function splitTop(selector){
   const parts=[];let depth=0,current='';
@@ -78,14 +80,22 @@ test('every dark agent panel colour has a light counterpart inside the planning 
   assert.deepEqual(missing,[],'add these to src/agent-light-theme.css so they stay readable in the light planning workbench');
 });
 
-test('light workbench text keeps at least 4.5:1 contrast on the darkest light surface and on its own fill',()=>{
+test('workbench text keeps at least 4.5:1 contrast, in the light workbench and in the dark panel it shares components with',()=>{
+  const scopedColour=new Set();
+  for(const {selectors,body} of [...rules(lightCss),...rules(workbenchCss)]){
+    if(!value(body,'color'))continue;
+    for(const selector of selectors)if(/^(:where\(\.planning-workbench\)|\.planning-workbench)\s/.test(selector))scopedColour.add(scopeKey(selector));
+  }
   const failures=[];
   for(const [file,css] of [['agent-light-theme.css',lightCss],['planning-workbench.css',workbenchCss]]){
     for(const {selectors,body} of rules(css)){
       const text=hex(value(body,'color'));
-      if(!text||selectors.every(selector=>DARK_PANEL_OR_OVERRIDDEN.includes(selector)))continue;
+      if(!text||selectors.every(selector=>OVERRIDDEN.includes(selector)))continue;
+      // 未加 .planning-workbench 前缀、用浅色文字、且在工作台中另有浅色覆盖的规则，是深色面板的默认值。
+      const darkPanelDefault=luminance(text.rgb)>0.18&&selectors.every(selector=>!selector.includes('planning-workbench')&&scopedColour.has(scopeKey(selector)));
       const fill=hex(background(body));
-      const surfaces=fill&&fill.alpha>0.9?(luminance(fill.rgb)<0.2?[fill.rgb]:[fill.rgb,WORST_LIGHT_SURFACE]):[WORST_LIGHT_SURFACE];
+      const surfaces=fill&&fill.alpha>0.9?(luminance(fill.rgb)<0.2?[fill.rgb]:[fill.rgb,WORST_LIGHT_SURFACE])
+        :[darkPanelDefault?LIGHTEST_DARK_SURFACE:WORST_LIGHT_SURFACE];
       const ratio=Math.min(...surfaces.map(surface=>contrast(text.rgb,surface)));
       if(ratio<4.5)failures.push(`${file}: ${selectors.join(',')} ${ratio.toFixed(2)}:1`);
     }

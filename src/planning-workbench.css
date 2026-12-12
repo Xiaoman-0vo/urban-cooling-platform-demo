@@ -31,10 +31,14 @@
 .planning-workbench .agent-goal-summary p{width:100%;margin:0;color:#5c6e62;font-size:12px}
 .planning-workbench .pilot-temperature.agent-option{padding:0;background:transparent;border:0;border-radius:0;margin:0}
 .planning-workbench .pilot-temperature>div{display:block}
-.planning-reference{display:flex!important;flex-wrap:wrap;gap:6px;margin:4px 0 22px;font-size:12px;color:#5b6e64}
-.planning-reference span{padding:4px 7px;border-radius:5px;background:#e9eeeb}
+.planning-reference{display:flex!important;flex-wrap:wrap;gap:6px;margin:4px 0 22px;font-size:12px;color:#8ba094}
+.planning-workbench .planning-reference{color:#5b6e64}
+.planning-reference span{padding:4px 7px;border-radius:5px;background:#1d4046}
+.planning-workbench .planning-reference span{background:#e9eeeb}
 .planning-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px}
-.planning-section-heading small,.candidate-decision header small{color:#537160;font-size:12px;letter-spacing:1px}
+.planning-section-heading small,.candidate-decision header small{font-size:12px;letter-spacing:1px}
+.planning-section-heading small{color:#83a290}
+.planning-workbench .planning-section-heading small,.candidate-decision header small{color:#537160}
 .planning-section-heading h4,.candidate-decision header h4{color:inherit!important;margin:5px 0 0!important;font-size:17px!important;line-height:1.5}
 .planning-area-badge{font-size:12px;color:#517061;background:#e7eee9;border-radius:20px;padding:6px 10px;white-space:nowrap}
 .planning-workbench .agent-spatial-search{padding:0;margin:0;border:0;background:none}
@@ -48,12 +52,19 @@
 .planning-workbench button:hover:not(:disabled){filter:brightness(.97)}
 .planning-workbench button:disabled{opacity:.48;cursor:default}
 .planning-search-receipt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;border-top:1px solid #dde7df;padding:13px 0;margin-top:16px}
-.planning-search-receipt strong{color:#456d53;font-size:13px}
-.planning-search-receipt>span{color:#5e6e60}
-.planning-search-receipt details{width:100%;color:#5f6e5f;font-size:12px}
+.planning-search-receipt strong{color:#7ba588;font-size:13px}
+.planning-workbench .planning-search-receipt strong{color:#456d53}
+.planning-search-receipt>span{color:#8e9f90}
+.planning-workbench .planning-search-receipt>span{color:#5e6e60}
+.planning-search-receipt details{width:100%;color:#8fa08f;font-size:12px}
+.planning-workbench .planning-search-receipt details{color:#5f6e5f}
 .planning-search-receipt summary{cursor:pointer}
-.planning-search-receipt p{display:block!important;line-height:1.7!important;color:#606e63!important}
+.planning-search-receipt p{display:block!important;line-height:1.7!important;color:#8f9f92!important}
+.planning-workbench .planning-search-receipt p{color:#606e63!important}
 .candidate-decision{border:1px solid #b7cfc0;background:#f5faf7;color:#284b37;border-radius:13px;margin:12px 0 26px;padding:18px}
+/* 比较卡片在两种面板中都是浅色底，卡片内文字不沿用深色面板的浅色字。 */
+.candidate-decision .decision-model-note{color:#5d6e64}
+.candidate-decision .agent-text-button{color:#2a6553}
 .candidate-decision header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .decision-evaluate{display:flex;align-items:center;justify-content:center;gap:6px;background:#3c7356;border:1px solid #638f73;border-radius:7px;color:white;padding:10px;font-size:12px;white-space:nowrap}
 .decision-evaluate:disabled{opacity:.55}
@@ -79,9 +90,11 @@
 .planning-workbench .agent-search-candidate{background:#fff;border:1px solid #d6e2d9;border-radius:11px;margin:0;padding:16px}
 .planning-workbench .agent-search-candidate[data-adopted="true"]{border-color:#609579;box-shadow:inset 0 0 0 1px #609579}
 .agent-search-candidate>header{display:flex;gap:9px;align-items:center}
-.candidate-number{font-size:23px;font-weight:300;letter-spacing:-1px;color:#59705f}
+.candidate-number{font-size:23px;font-weight:300;letter-spacing:-1px;color:#8fa895}
+.planning-workbench .candidate-number{color:#59705f}
 .planning-workbench .agent-search-candidate h6{font-size:14px;color:#3a5e43;margin:0 0 4px}
-.agent-search-candidate header div>span{font-size:12px;color:#606e60}
+.agent-search-candidate header div>span{font-size:12px;color:#909f90}
+.planning-workbench .agent-search-candidate header div>span{color:#606e60}
 .planning-workbench .agent-search-candidate dl{display:grid;grid-template-columns:1fr 1fr;margin:16px 0 8px;gap:8px}
 .planning-workbench .agent-search-candidate dt{font-size:12px;color:#606e61}
 .planning-workbench .agent-search-candidate dd{font-size:17px;color:#2d4d37;margin:5px 0}
@@ -92,8 +105,10 @@
 .planning-workbench .agent-search-candidate .pilot-temperature-actions button{width:100%;padding:9px 4px;font-size:12px;margin:0}
 .planning-workbench .planning-model-boundary{font-size:12px!important;border-left:2px solid #cbdccf;padding:0 0 0 10px;margin:18px 0 24px;color:#7d8f81}
 .planning-advanced,.planning-saved-scenario,.planning-legacy{border-top:1px solid #dde7df;padding:15px 0;margin:0!important;font-size:12px}
-.planning-advanced>summary,.planning-saved-scenario>summary,.planning-legacy>summary{color:#4d6e55;cursor:pointer;font-weight:600;line-height:1.7}
-.planning-advanced>summary small,.planning-saved-scenario>summary small,.planning-legacy>summary small{font-size:12px;font-weight:400;margin-left:8px;color:#5e6e60}
+.planning-advanced>summary,.planning-saved-scenario>summary,.planning-legacy>summary{color:#80a388;cursor:pointer;font-weight:600;line-height:1.7}
+.planning-workbench .planning-advanced>summary,.planning-workbench .planning-saved-scenario>summary,.planning-workbench .planning-legacy>summary{color:#4d6e55}
+.planning-advanced>summary small,.planning-saved-scenario>summary small,.planning-legacy>summary small{font-size:12px;font-weight:400;margin-left:8px;color:#8e9f90}
+.planning-workbench .planning-advanced>summary small,.planning-workbench .planning-saved-scenario>summary small,.planning-workbench .planning-legacy>summary small{color:#5e6e60}
 .planning-workbench .planning-advanced p,.planning-workbench .planning-saved-scenario p{display:block;line-height:1.8;color:#5e6e60;font-size:12px}
 .planning-workbench .agent-protected-areas,.planning-workbench .agent-priority-areas{background:#f0f5f0;border-color:#d6e2d8;color:#506d56}
 .planning-workbench .planning-outputs{border-top:1px solid #dde7df;padding-top:18px}
@@ -117,7 +132,8 @@
 .planning-workbench .agent-scope{padding:6px 20px;line-height:1.5}
 .planning-workbench .agent-tabs button{padding:10px 9px;font-size:12px}
 .planning-goal-editor{margin:0 0 12px;font-size:12px}
-.planning-goal-editor>summary{cursor:pointer;color:#54715e;padding:2px 0 7px}
+.planning-goal-editor>summary{cursor:pointer;color:#83a28d;padding:2px 0 7px}
+.planning-workbench .planning-goal-editor>summary{color:#54715e}
 .planning-workbench .agent-plan-list>h3{margin-bottom:10px}
 .planning-workbench .agent-spatial-search>p,.planning-workbench .decision-verdict p,.planning-workbench .decision-tradeoff{font-size:13px!important}
 .planning-workbench .decision-table{font-size:13px}
