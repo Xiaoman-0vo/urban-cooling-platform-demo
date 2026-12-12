@@ -1,0 +1,179 @@
+/* 方案工作台（.planning-workbench）的浅色配色：agent.css 中协作对话、协作任务、执行依据、
+   现场核查与候选卡片等深色配色的浅色对应。
+   - 选择器用 :where(.planning-workbench) 前缀，特异度与 agent.css 原规则相同。本文件在 agent.css
+     之后、planning-workbench.css 之前导入：覆盖 agent.css，planning-workbench.css 的手调规则仍然优先。
+   - 颜色按 OKLCH 换算：状态、警告、政策与公平卡片保留原色相；中性色改用工作台的灰绿色相。
+     文字在工作台最深的浅色底 #e8efeb 上对比度不低于 4.6:1（WCAG 2.1 AA 为 4.5:1）。
+   - 只在微博/小红书采集面板、地图预览和启动按钮中出现的类不会渲染进工作台，这里不覆盖。
+   - 以后在 agent.css 增加深色配色时，请在这里补上浅色对应（tests/workbench-light-theme.test.mjs 会检查）。 */
+:where(.planning-workbench) .agent-heading>button:hover{background:#e7efeb}
+:where(.planning-workbench) .agent-context-id{color:#27423e}
+:where(.planning-workbench) .agent-dot{background:#7b8d87}
+:where(.planning-workbench) .agent-dot.ready{background:#4f8968;box-shadow:0 0 10px #4f896840}
+:where(.planning-workbench) .agent-selection{color:#2e4e49}
+:where(.planning-workbench) .agent-tabs b{background:#e3ece8}
+:where(.planning-workbench) .agent-error{border:1px solid #e0d3c0}
+:where(.planning-workbench) .agent-welcome-icon{color:#2d715e}
+:where(.planning-workbench) .agent-welcome>p{color:#3b5b56}
+:where(.planning-workbench) .agent-suggestions button{background:#e5eee9;border:1px solid #d5e1dc;color:#2b3e3b}
+:where(.planning-workbench) .agent-suggestions button:hover{background:#e7efeb;border-color:#609284}
+:where(.planning-workbench) .agent-suggestions span{color:#43645f}
+:where(.planning-workbench) .agent-boundary{color:#43645f}
+:where(.planning-workbench) .agent-message-author{color:#3d5d59}
+:where(.planning-workbench) .agent-message.user{background:#eaf1ee;border:1px solid #d4dfdb}
+:where(.planning-workbench) .agent-message.user .agent-message-author{color:#33534e}
+:where(.planning-workbench) .agent-message.error{border-left:2px solid #998450;color:#5b452d}
+:where(.planning-workbench) .agent-rich-text{color:#2c3836}
+:where(.planning-workbench) .agent-rich-text strong{color:#222d2b}
+:where(.planning-workbench) .agent-message-meta{color:#4f706b}
+:where(.planning-workbench) .agent-working{color:#32524d}
+:where(.planning-workbench) .agent-working i{background:#50886c}
+:where(.planning-workbench) .agent-composer form{border:1px solid #cedad5;background:#f1f6f3}
+:where(.planning-workbench) .agent-composer textarea{color:#26302e}
+:where(.planning-workbench) .agent-composer textarea::placeholder{color:#4f706c}
+:where(.planning-workbench) .agent-plan-list h3 small{color:#3f5f5b}
+:where(.planning-workbench) .agent-goal-summary>div{color:#43625d}
+:where(.planning-workbench) .agent-options-heading>span{color:#476863}
+:where(.planning-workbench) .agent-empty{border:1px dashed #d5e1dc;color:#4b6c67}
+:where(.planning-workbench) .agent-option{border:1px solid #d3dfda;background:linear-gradient(120deg,#ecf3ef,#ecf3ef)}
+:where(.planning-workbench) .agent-option h4{color:#223432}
+:where(.planning-workbench) .agent-option>div>span{color:#3f5f5b}
+:where(.planning-workbench) .agent-option dt{color:#456661}
+:where(.planning-workbench) .agent-option dd{color:#242e2d}
+:where(.planning-workbench) .agent-option dd small{color:#40615c}
+:where(.planning-workbench) .agent-option p{color:#355551}
+:where(.planning-workbench) .agent-option footer{color:#496a65;border-top:1px solid #d8e3df}
+:where(.planning-workbench) .agent-old-options{color:#45645f}
+:where(.planning-workbench) .agent-evidence details{border-bottom:1px solid #d9e4e0}
+:where(.planning-workbench) .agent-evidence summary{color:#2c413e}
+:where(.planning-workbench) .agent-evidence summary small{color:#456561}
+:where(.planning-workbench) .agent-trace-dot{background:#4c896a}
+:where(.planning-workbench) .agent-trace-dot.rejected{background:#94762e}
+:where(.planning-workbench) .agent-evidence pre{color:#3b5b56;background:#f6faf8}
+:where(.planning-workbench) .agent-option p.agent-target-gap{color:#6b430b}
+:where(.planning-workbench) .agent-team-roster>summary{color:#243a37;border-bottom:1px solid #d6e2dd}
+:where(.planning-workbench) .agent-team-roster>summary:after{color:#3f605b}
+:where(.planning-workbench) .agent-team-roster>summary small{color:#3f605b}
+:where(.planning-workbench) .agent-team-member{border:1px solid #d5e0dc;background:#eef5f1}
+:where(.planning-workbench) .agent-member-number{color:#4f706c}
+:where(.planning-workbench) .agent-team-member strong{color:#223835}
+:where(.planning-workbench) .agent-team-member p{color:#446460}
+:where(.planning-workbench) .agent-run{border:1px solid #d3deda;background:#f1f6f3}
+:where(.planning-workbench) .agent-run>header>strong{color:#223633}
+:where(.planning-workbench) .agent-run-question{color:#304643}
+:where(.planning-workbench) .agent-task-status{border:1px solid #d0dbd7;color:#2c4c48;background:#e9f0ed}
+:where(.planning-workbench) .agent-task-status.running{border-color:#bcd7db;color:#21565a;background:#d5f5fd}
+:where(.planning-workbench) .agent-task-status.blocked{border-color:#ddd4bf;color:#6a4312;background:#fef3db}
+:where(.planning-workbench) .agent-task-status.completed_with_limits{border-color:#ddd4bf;color:#6a4312;background:#fef3db}
+:where(.planning-workbench) .agent-task-status.needs_inputs{border-color:#ddd4bf;color:#6a4312;background:#fef3db}
+:where(.planning-workbench) .agent-task-status.failed{border-color:#e4d1cb;color:#67463c;background:#fff1ec}
+:where(.planning-workbench) .agent-task-status.cancelled{border-color:#e4d1cb;color:#67463c;background:#fff1ec}
+:where(.planning-workbench) .agent-task-status.interrupted{border-color:#e4d1cb;color:#67463c;background:#fff1ec}
+:where(.planning-workbench) .agent-run-meta{color:#456561}
+:where(.planning-workbench) .agent-stale-label{color:#6c430a}
+:where(.planning-workbench) .agent-budget-note{color:#45635e;border-bottom:1px solid #d7e3de}
+:where(.planning-workbench) .agent-subtasks{border-left:1px solid #d1ddd8}
+:where(.planning-workbench) .agent-subtasks>li{border:1px solid #d6e2dd;background:#f2f8f5}
+:where(.planning-workbench) .agent-subtasks>li:before{background:#528771}
+:where(.planning-workbench) .agent-subtasks summary{color:#283d3a}
+:where(.planning-workbench) .agent-task-instruction{color:#43635f}
+:where(.planning-workbench) .agent-task-summary small{color:#4f706b}
+:where(.planning-workbench) .agent-task-summary p{color:#2f4542}
+:where(.planning-workbench) .agent-task-limitation{color:#68451b;border-left:2px solid #d9d3bd}
+:where(.planning-workbench) .agent-task-result>summary{color:#446460}
+:where(.planning-workbench) .agent-task-result pre{color:#3c5c58;background:#f5faf8}
+:where(.planning-workbench) .agent-live-step{color:#21413d}
+:where(.planning-workbench) .agent-working button{color:#2a6553}
+:where(.planning-workbench) .agent-temperature-result>div{background:#f2f8f5;border:1px solid #d4e0db}
+:where(.planning-workbench) .agent-temperature-result dt{color:#33534e}
+:where(.planning-workbench) .agent-temperature-result dd{color:#1d302e}
+:where(.planning-workbench) .pilot-temperature p{color:#394e4b}
+:where(.planning-workbench) .pilot-temperature h5{color:#24302e}
+:where(.planning-workbench) .pilot-temperature-history{border-top:1px solid #d4e0db}
+:where(.planning-workbench) .candidate-temperature strong{color:#163531}
+:where(.planning-workbench) .pilot-temperature .agent-search-candidate p{color:#374e4a}
+:where(.planning-workbench) .pilot-temperature .candidate-temperature p{color:#374e4a}
+:where(.planning-workbench) .candidate-temperature{border-top:1px solid #d0dbd7}
+:where(.planning-workbench) .candidate-condition-status{color:#155b3a!important}
+:where(.planning-workbench) .agent-evidence .agent-trace-data>summary{color:#2f4f4b}
+:where(.planning-workbench) .agent-text-button{color:#2a6553}
+:where(.planning-workbench) .agent-inline-notice{color:#6b430d}
+:where(.planning-workbench) .agent-evidence-blockers{color:#694415}
+:where(.planning-workbench) .agent-bottom-actions .agent-back-chat{color:#2a6553}
+:where(.planning-workbench) .agent-bottom-actions .agent-stop{border:1px solid #e2ccc0;background:#f8ebe6;color:#3f2910}
+:where(.planning-workbench) .agent-task-status.no_data{border-color:#c6d8dd;color:#364c50;background:#e6f2f7}
+:where(.planning-workbench) .agent-offline-note{background:#fff4e8;color:#694416}
+:where(.planning-workbench) .agent-heat-clue{border:1px solid #d3deda;background:#f1f6f4}
+:where(.planning-workbench) .agent-heat-clue header strong{color:#203331}
+:where(.planning-workbench) .agent-heat-clue header span{color:#3a5b56}
+:where(.planning-workbench) .agent-heat-clue blockquote{border-left:2px solid #599481;color:#2a3735}
+:where(.planning-workbench) .agent-heat-clue p{color:#3a5652}
+:where(.planning-workbench) .agent-heat-clue-actions a{color:#2a6553}
+:where(.planning-workbench) .agent-heat-clue details{color:#385450}
+:where(.planning-workbench) .agent-inspection-record{border-bottom:1px solid #d6e1dc}
+:where(.planning-workbench) .agent-inspection-form label{color:#38504d}
+:where(.planning-workbench) .agent-inspection-form :is(input,textarea,select){border:1px solid #d1dcd8;background:#f3f8f5;color:#233533}
+:where(.planning-workbench) .agent-inspection-counts button{border:1px solid #d1dcd8;background:#f1f7f4;color:#304743}
+:where(.planning-workbench) .agent-inspection-counts button[aria-pressed="true"]{background:#e4ede8;border-color:#57957b;color:#1f302d}
+:where(.planning-workbench) .agent-inspection-search{color:#304743}
+:where(.planning-workbench) .agent-inspection-search input{border:1px solid #d1dcd8;background:#f3f8f5;color:#233533}
+:where(.planning-workbench) .agent-inspection-conflict{border:1px solid #d5c9b5;background:#fff4e8;color:#694416}
+:where(.planning-workbench) .agent-scenario-checks{border:1px solid #ccd7d3;background:#f1f7f4}
+:where(.planning-workbench) .agent-scenario-checks[data-status=failed]{border-color:#a67d53;background:#fff2e9}
+:where(.planning-workbench) .agent-scenario-checks p{color:#3d4b49}
+:where(.planning-workbench) .agent-protected-areas h5{color:#654050}
+:where(.planning-workbench) .agent-protection-item{border-top:1px solid #e6d4dc}
+:where(.planning-workbench) .agent-protection-label input{border:1px solid #cad5d1;background:#f2f7f4;color:#242f2e}
+:where(.planning-workbench) .agent-priority-areas h5{color:#344e73}
+:where(.planning-workbench) .agent-priority-areas .agent-protection-item{border-color:#c9daeb}
+:where(.planning-workbench) .agent-priority-comparison caption{color:#27384e}
+:where(.planning-workbench) .agent-priority-comparison :is(th,td){border-bottom:1px solid #c9daeb}
+:where(.planning-workbench) .agent-spatial-search h5{color:#1b3a36}
+:where(.planning-workbench) .agent-welcome-roster span{border:1px solid #d2ded9;background:#eef4f1;color:#22423e}
+:where(.planning-workbench) .agent-working-card{border:1px solid #cedad5;background:#eff5f2}
+:where(.planning-workbench) .agent-working-head{color:#24433f}
+:where(.planning-workbench) .agent-working-head i{background:#50886c}
+:where(.planning-workbench) .agent-working-head button{color:#2a6553}
+:where(.planning-workbench) .agent-collab-bar{border:1px solid #d4e0db;background:#f0f6f3}
+:where(.planning-workbench) .agent-collab-title{color:#1b3b37}
+:where(.planning-workbench) .agent-collab-title small{color:#43645f}
+:where(.planning-workbench) .agent-role-pill{border:1px solid #d0dcd7;background:#edf4f0;color:#1a3834}
+:where(.planning-workbench) .agent-role-pill:hover{background:#e6eeea;border-color:#4e9680}
+:where(.planning-workbench) .agent-role-pill.selected{background:#e4ede9;border-color:#4d977a;color:#1e2927}
+:where(.planning-workbench) .agent-role-pill.status-blocked{border-color:#e0c7c0;background:#ffe9e5;color:#6a4133}
+:where(.planning-workbench) .agent-role-pill.status-needs_inputs{border-color:#d7cdb8;background:#fbf0d8;color:#6a4413}
+:where(.planning-workbench) .agent-role-pill.status-completed_with_limits{border-color:#d7cdb8;background:#fbf0d8;color:#6a4413}
+:where(.planning-workbench) .agent-role-pill.status-running{border-color:#b6d2d6;background:#d5f5fe;color:#1a575c}
+:where(.planning-workbench) .agent-role-pill.status-failed{border-color:#e4cac9;background:#ffe8e7;color:#703b3d}
+:where(.planning-workbench) .agent-highlight-card{border:1px solid #d0dcd7;background:#f0f6f3}
+:where(.planning-workbench) .agent-highlight-card.policy-policy_conflict_blocked{border-color:#dec5bf;border-left:3px solid #c86650;background:#feedec;color:#442c25}
+:where(.planning-workbench) .agent-highlight-card.policy-conditional_approval_required{border-color:#d6ccb7;border-left:3px solid #a77f1f;background:#fdf2dc;color:#61472b}
+:where(.planning-workbench) .agent-highlight-card.policy-pending_verification{border-color:#d6ccb7;border-left:3px solid #a77f1f;background:#fdf2dc;color:#61472b}
+:where(.planning-workbench) .agent-highlight-card.equity-card{border-color:#c0d5e3;border-left:3px solid #4c8dbb;background:#e7f4ff;color:#213341}
+:where(.planning-workbench) .agent-highlight-card.injection-card{border-color:#d3c9de;border-left:3px solid #9a70c1;background:#f5effe;color:#382c44}
+:where(.planning-workbench) .agent-highlight-note code{background:#f7fbf9;color:#193935}
+:where(.planning-workbench) .agent-model-synthesis{border:1px solid #d2ded9;background:#f0f6f3}
+:where(.planning-workbench) .agent-model-synthesis>summary{color:#1c3c38}
+:where(.planning-workbench) .agent-model-synthesis>summary small{color:#456561}
+:where(.planning-workbench) .agent-model-synthesis>p{color:#273836}
+:where(.planning-workbench) .agent-specialist-drawer{border:1px solid #c8d3ce;background:#f2f7f5}
+:where(.planning-workbench) .agent-specialist-drawer-head{color:#193430}
+:where(.planning-workbench) .agent-specialist-drawer-head span{color:#3e5e5a}
+:where(.planning-workbench) .agent-specialist-drawer-head button{color:#2a6553}
+:where(.planning-workbench) .agent-specialist-body{color:#2a3c39}
+:where(.planning-workbench) .agent-specialist-limit{border-left:2px solid #dad1bc;color:#684418}
+:where(.planning-workbench) .agent-all-specialists{border:1px dashed #d4dfda;background:#f3f8f5}
+:where(.planning-workbench) .agent-all-specialists>summary{color:#2e4e49}
+:where(.planning-workbench) .agent-specialist-item{border:1px solid #d8e3df;background:#f0f6f3}
+:where(.planning-workbench) .agent-specialist-item header{color:#1f3532}
+:where(.planning-workbench) .agent-specialist-item p{color:#2f4643}
+/* 全局 button / button:hover（styles.css）是深色底，在浅色工作台中改为浅色。
+   html 前缀使特异度为 (0,0,2)/(0,1,2)：高于 styles.css 的全局规则，低于任何组件规则。 */
+html :where(.planning-workbench) button{background-color:#fff;border-color:#c9d8d0}
+html :where(.planning-workbench) button:hover{background-color:#eaf1ed;border-color:#a9c2b5}
+.planning-workbench.agent-panel :is(button,input,textarea,select,summary,a):focus-visible{outline-color:#175a7e}
+.planning-workbench input::placeholder{color:#5b6e66}
+.planning-workbench .agent-composer form>button{background:var(--uc-primary);color:var(--uc-primary-text)}
+.planning-workbench .agent-composer form>button:hover:not(:disabled){background:var(--uc-primary-hover)}
+.planning-workbench .agent-tabs b{color:#245e4c}
+.planning-workbench button.agent-locate:hover:not(:disabled),.planning-workbench .agent-report-link:hover{background:#eef4f1;border-color:#9fb8ab}

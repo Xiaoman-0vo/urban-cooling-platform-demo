@@ -68,7 +68,7 @@ export default function AgentEvidence({traces,tasks,runId,isRunning,loadEvidence
         {location&&<button type="button" className="agent-locate" onClick={()=>onLocate(location)}><MapPin size={14}/>地图定位</button>}
         <details className="agent-trace-data">
           <summary>查看输入与原始结果</summary>
-          <pre>{JSON.stringify({输入:trace.arguments,返回:result},null,2)}</pre>
+          <pre tabIndex={0}>{JSON.stringify({输入:trace.arguments,返回:result},null,2)}</pre>
         </details>
       </details>;
     })}
