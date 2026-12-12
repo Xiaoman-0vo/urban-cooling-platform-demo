@@ -11,6 +11,7 @@ import {checkPolicyCompliance} from './policy-control.mjs';
 export const GENERATE_PILOT_CANDIDATES='generate_pilot_spatial_candidates';
 export const ADOPT_PILOT_CANDIDATE='adopt_pilot_spatial_candidate';
 const money=(area,unit)=>Math.round(area*unit*100)/100;
+const decimal=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:20});
 
 function validateSource(session,area) {
   if(!area||session.pilot?.temperature_area?.sha256!==area.sha256||
@@ -36,6 +37,26 @@ function better(a,b,strategy) {
   return false;
 }
 
+function explainInfeasibleSearch({minimum,areaLimit,largestRectangle,areaMatches,smallestUnprotectedArea,budget,unitCost}) {
+  if(minimum>largestRectangle)return {reason:'registered_area',
+    message:`最低 ${minimum}㎡超过登记区内整米单矩形能达到的最大面积 ${largestRectangle}㎡。请核对最低面积和登记范围。`};
+  if(areaLimit!=null&&minimum>areaLimit)return {reason:'area_limit',
+    message:`最低 ${minimum}㎡超过已登记的面积上限 ${decimal.format(areaLimit)}㎡。请核对这两项条件。`};
+  if(!areaMatches)return {reason:'rectangle_sizes',
+    message:`登记区内没有面积介于 ${minimum}㎡ 和 ${decimal.format(areaLimit)}㎡ 的整米单矩形。请核对最低面积和面积上限。`};
+  if(smallestUnprotectedArea===null)return {reason:'protected_area',
+    message:`满足当前面积条件（最低 ${minimum}㎡）的 ${decimal.format(areaMatches)} 个矩形都与已登记保留区重叠。请核对最低面积和保留区范围。`};
+
+  const requiredBudget=money(smallestUnprotectedArea,unitCost);
+  if(!Number.isFinite(requiredBudget))return {reason:'budget',
+    message:'满足空间约束的最小候选所需费用超出计算范围。请核对假设建设单价。'};
+  const shortfall=money(requiredBudget-budget,1);
+  const gap=shortfall>0?`还差 ${decimal.format(shortfall)} 元`:'差额不足 0.01 元';
+  return {reason:'budget',minimum_feasible_area_m2:smallestUnprotectedArea,
+    minimum_required_budget_rmb:requiredBudget,budget_shortfall_rmb:shortfall||requiredBudget-budget,
+    message:`满足最低 ${minimum}㎡ 和当前空间约束的最小候选为 ${smallestUnprotectedArea}㎡，按当前假设单价至少需要 ${decimal.format(requiredBudget)} 元。当前预算 ${decimal.format(budget)} 元，${gap}。`};
+}
+
 export function generatePilotCandidates(session,area,{minimum_area_m2:minimum,expected_area_sha256:expected}) {
   validateSource(session,area);validateGoals(session.goal);
   if(expected!==area.sha256)throw new AgentError('search_source_changed','试算资料已变化，请重新读取。',409);
@@ -46,16 +67,24 @@ export function generatePilotCandidates(session,area,{minimum_area_m2:minimum,ex
   if(count>20000)throw new AgentError('search_scope_too_large','当前范围超出本次有限搜索支持，请使用地图编辑。');
   const scope=structuredClone(pilotSearchScope(session,area,minimum));
   const previous=session.pilot_searches?.at(-1);
-  if(previous&&JSON.stringify(previous.scope)===JSON.stringify(scope))return {status:previous.feasible_count?'spatial_candidates_reused':'no_feasible_candidates',batch:structuredClone(previous)};
+  if(previous&&(previous.feasible_count||previous.infeasibility)&&JSON.stringify(previous.scope)===JSON.stringify(scope))
+    return {status:previous.feasible_count?'spatial_candidates_reused':'no_feasible_candidates',batch:structuredClone(previous)};
   const protection=currentPilotProtection(session),priority=currentPilotPriority(session);
+  const {budget_rmb:budget,unit_cost_rmb_per_m2:unitCost,candidate_area_m2:areaLimit}=session.goal;
   const strategies=priority.areas.length?['cost','area','priority']:['cost','area'];
-  const best={},rejected={minimum_area:0,area_limit:0,budget:0,protection:0};let feasible=0;
+  const best={},rejected={minimum_area:0,area_limit:0,budget:0,protection:0};
+  let feasible=0,areaMatches=0,smallestUnprotectedArea=null;
   for(let x=left;x<right;x++)for(let X=x+1;X<=right;X++)for(let y=bottom;y<top;y++)for(let Y=y+1;Y<=top;Y++){
-    const areaM2=(X-x)*(Y-y),cost=money(areaM2,session.goal.unit_cost_rmb_per_m2),bounds=[x,y,X,Y];
+    const areaM2=(X-x)*(Y-y),bounds=[x,y,X,Y];
     if(areaM2<minimum){rejected.minimum_area++;continue;}
-    if(session.goal.candidate_area_m2!=null&&areaM2>session.goal.candidate_area_m2){rejected.area_limit++;continue;}
-    if(cost>session.goal.budget_rmb){rejected.budget++;continue;}
-    if(protectionConflicts(bounds,protection.areas).length){rejected.protection++;continue;}
+    if(areaLimit!=null&&areaM2>areaLimit){rejected.area_limit++;continue;}
+    areaMatches++;
+    // Check protected land even above budget to find the true minimum budget under the spatial constraints.
+    const overlapsProtection=protectionConflicts(bounds,protection.areas).length>0;
+    if(!overlapsProtection&&(smallestUnprotectedArea===null||areaM2<smallestUnprotectedArea))smallestUnprotectedArea=areaM2;
+    const cost=money(areaM2,unitCost);
+    if(cost>budget){rejected.budget++;continue;}
+    if(overlapsProtection){rejected.protection++;continue;}
     feasible++;
     const c={bounds_utm:bounds,area_m2:areaM2,cost_rmb:cost,priority_overlap_m2:priorityCoverage(bounds,priority.areas),perimeter_m:2*(X-x+Y-y)};
     for(const strategy of strategies)if(better(c,best[strategy],strategy))best[strategy]=c;
@@ -68,18 +97,18 @@ export function generatePilotCandidates(session,area,{minimum_area_m2:minimum,ex
     else candidates.push({...c,id:randomUUID(),strategies:[strategy],geometry:pilotBoxGeometry(c.bounds_utm)});
   }
   const notes=[];
-  if(!priority.areas.length)notes.push('未指定优先区域，本次只比较节约投入和扩大面积。');
-  if(feasible&&candidates.length<strategies.length)notes.push('部分取向选中了同一范围，已合并为一个候选。');
+  let infeasibility;
   if(!feasible){
-    notes.push(`没有同时满足最低 ${minimum}㎡、预算、面积上限和保留区的单矩形；请核对条件或调整目标。`);
-    if(money(minimum,session.goal.unit_cost_rmb_per_m2)>session.goal.budget_rmb)
-      notes.push(`最低面积按当前单价至少需要 ${money(minimum,session.goal.unit_cost_rmb_per_m2)} 元，超过预算 ${session.goal.budget_rmb} 元。`);
-    if(session.goal.candidate_area_m2!=null&&minimum>session.goal.candidate_area_m2)
-      notes.push(`最低面积 ${minimum}㎡超过声明面积上限 ${session.goal.candidate_area_m2}㎡。`);
-    if(minimum>w*h)notes.push(`最低面积超过登记试算范围 ${w*h}㎡。`);
-    else if(rejected.protection>0)notes.push('保留区也限制了达到最低面积的单矩形；本次不会自行解除保留约束。');
+    const {message,...diagnosis}=explainInfeasibleSearch({minimum,areaLimit,largestRectangle:w*h,
+      areaMatches,smallestUnprotectedArea,budget,unitCost});
+    notes.push(message);
+    infeasibility=diagnosis;
+  } else {
+    if(!priority.areas.length)notes.push('未指定优先区域，本次只比较节约投入和扩大面积。');
+    if(candidates.length<strategies.length)notes.push('部分取向选中了同一范围，已合并为一个候选。');
   }
-  const batch={id:randomUUID(),created_at:new Date().toISOString(),scope,scanned_count:count,feasible_count:feasible,rejected,notes,candidates};
+  const batch={id:randomUUID(),created_at:new Date().toISOString(),scope,scanned_count:count,feasible_count:feasible,rejected,notes,candidates,
+    ...(infeasibility&&{infeasibility})};
   (session.pilot_searches??=[]).push(batch);session.revision++;
   return {status:feasible?'spatial_candidates_ready':'no_feasible_candidates',batch:structuredClone(batch)};
 }

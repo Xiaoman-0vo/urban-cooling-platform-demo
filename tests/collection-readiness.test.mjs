@@ -8,7 +8,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {randomUUID} from 'node:crypto';
 import {requestHeatCollection} from '../server/heat-perception-client.mjs';
-import {collectionUnavailable,collectionReadinessRetryDelay} from '../src/collection-readiness.js';
+import {canSubmitCollection,collectionUnavailable,collectionReadinessRetryDelay} from '../src/collection-readiness.js';
 
 const env={OPENCLI_ENTRY:fileURLToPath(import.meta.url)};
 const missingEntry=fileURLToPath(new URL('./missing-opencli-program.mjs',import.meta.url));
@@ -146,5 +146,14 @@ test('the isolated MCP collector uses the configured classifier port before crea
   }finally{
     for(const [key,value] of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}
     server.closeAllConnections();await new Promise(done=>server.close(done));
+  }
+});
+
+test('a collection submission requires current readiness and an idle form',()=>{
+  const form={readiness:{ready:true},readinessError:'',busy:false,running:false,keyword:'成都'};
+  assert.equal(canSubmitCollection(form),true);
+  for(const change of [{readiness:null},{readiness:{ready:false}},{readiness:{ready:true,enabled:false}},
+    {readinessError:'offline'},{busy:true},{running:true},{keyword:'  '}]){
+    assert.equal(canSubmitCollection({...form,...change}),false);
   }
 });

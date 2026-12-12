@@ -125,6 +125,65 @@ test('unsatisfiable conditions return an explicit empty result instead of silent
   assert.equal(session.pilot_searches.at(-1).feasible_count,0);
 });
 
+test('the budget gap uses the cheapest actual rectangle that meets the area target',async()=>{
+  const {session,run,search}=fixture();
+  await run({type:'set_conditions',fields:{budget_rmb:38100,unit_cost_rmb_per_m2:300}});
+  await search(127);
+  const blocked=session.pilot_searches.at(-1);
+  assert.equal(blocked.feasible_count,0);
+  assert.deepEqual(blocked.infeasibility,{reason:'budget',minimum_feasible_area_m2:128,
+    minimum_required_budget_rmb:38400,budget_shortfall_rmb:300});
+  assert.match(blocked.notes.join(' '),/38,400 元.*还差 300 元/);
+  assert.equal(session.goal.budget_rmb,38100);
+  await search(127);
+  assert.equal(session.pilot_searches.length,1);
+
+  await run({type:'set_conditions',fields:{budget_rmb:38400}});
+  await search(127);
+  const solved=session.pilot_searches.at(-1);
+  assert.equal(solved.feasible_count,4);
+  assert.equal(solved.candidates[0].area_m2,128);
+  assert.equal(solved.candidates[0].cost_rmb,38400);
+  assert.equal(solved.infeasibility,undefined);
+  assert.deepEqual(session.pilot_searches[0],blocked);
+});
+
+test('area limits, rectangle sizes and protected land are diagnosed separately from the budget',async()=>{
+  const {session,run,search}=fixture();
+  await run({type:'set_conditions',fields:{budget_rmb:38100,unit_cost_rmb_per_m2:300,candidate_area_m2:127}});
+  await search(127);
+  assert.equal(session.pilot_searches.at(-1).infeasibility.reason,'rectangle_sizes');
+  await search(128);
+  assert.equal(session.pilot_searches.at(-1).infeasibility.reason,'area_limit');
+  await search(154);
+  assert.equal(session.pilot_searches.at(-1).infeasibility.reason,'registered_area');
+
+  await run({type:'set_conditions',fields:{candidate_area_m2:153}});
+  await run({type:'update_protection',operation:'add',bounds_utm:session.pilot.temperature_area.bounds_utm,
+    label:'全区保留',expected_protection_version:0,expected_current_scenario_id:null});
+  await search(128);
+  const blocked=session.pilot_searches.at(-1);
+  assert.equal(blocked.infeasibility.reason,'protected_area');
+  assert.equal(blocked.infeasibility.minimum_required_budget_rmb,undefined);
+  assert.match(blocked.notes.join(' '),/都与已登记保留区重叠/);
+  assert.equal(session.pilot_protection_versions.at(-1).areas.length,1);
+});
+
+test('rerunning a legacy empty search adds the new diagnosis while preserving the prior result',async()=>{
+  const {session,run,search}=fixture();
+  await run({type:'set_conditions',fields:{budget_rmb:2000,unit_cost_rmb_per_m2:300}});
+  await search(10);
+  const oldBatch=session.pilot_searches.at(-1);
+  delete oldBatch.infeasibility;
+  oldBatch.notes=['没有同时满足已登记条件的单矩形。'];
+  const original=structuredClone(oldBatch);
+
+  await search(10);
+  assert.equal(session.pilot_searches.length,2);
+  assert.deepEqual(session.pilot_searches[0],original);
+  assert.equal(session.pilot_searches[1].infeasibility.budget_shortfall_rmb,1000);
+});
+
 test('adoption rechecks live scope, rejects other-session IDs and creates one traceable uncomputed scenario',async()=>{
   const {session,run,search}=fixture();
   await run({type:'compare',fields:{budget_rmb:30000,unit_cost_rmb_per_m2:300}});
@@ -243,7 +302,7 @@ test('candidate IDs and applicable evidence survive single-action reviews across
   await run({type:'set_conditions',fields:{budget_rmb:10000}});
   const empty=await search(40);
   assert.equal(empty.pilot_searches.at(-1).candidates.length,0);
-  assert.match(empty.messages.at(-1).content,/12000/);
+  assert.match(empty.messages.at(-1).content,/12,000 元/);
   const smaller=await search(20);
   assert.notEqual(smaller.pilot_searches.at(-1).id,decision.search_id);
   const answer=await runAgentTurn({session,context,catalog,text:'完整对比本轮候选',client:{localPlanning:true}});

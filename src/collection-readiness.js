@@ -7,3 +7,8 @@ export function collectionUnavailable(readiness){
 export function collectionReadinessRetryDelay(readiness){
   return collectionUnavailable(readiness)?null:15000;
 }
+
+export function canSubmitCollection({readiness, readinessError, busy, running, keyword}) {
+  return readiness?.ready === true && !collectionUnavailable(readiness) &&
+    !readinessError && !busy && !running && Boolean(keyword.trim());
+}

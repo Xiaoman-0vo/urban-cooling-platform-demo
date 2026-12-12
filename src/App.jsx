@@ -2,6 +2,7 @@ import React, {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState
 import {ArrowRight, ArrowLeft, ArrowClockwise, ArrowsOut, Buildings, CaretDown, ChatCircleDots, CheckCircle, SlidersHorizontal, Compass, DownloadSimple, FileArrowUp, FloppyDisk, FolderOpen, GearSix, Info, Leaf, ListBullets, MapPin, Minus, MoonStars, Pause, Play, Plus, Sparkle, Stack, Thermometer, UsersThree, WarningCircle, X} from '@phosphor-icons/react';
 import MapCanvas from './MapCanvas.jsx';
 import {pilotPreviewCamera} from './pilot-preview.js';
+import PilotComparisonSummary from './PilotComparisonSummary.jsx';
 import AgentPanel from './AgentPanel.jsx';
 import PlanningWorkflow from './PlanningWorkflow.jsx';
 import {requireStudyLocation, validateStudyBoundary} from './regional-navigation.js';
@@ -196,6 +197,9 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
   const [agentNavigation,setAgentNavigation]=useState(null);
   const workflowRequest=useRef(0);
   const [pilotPreview,setPilotPreview] = useState(null);
+  useEffect(()=>{
+    if(agentOpen||workflowOpen)setPilotPreview(current=>current?.details?.comparison?null:current);
+  },[agentOpen,workflowOpen]);
   const [pilotPointHandler,setPilotPointHandler] = useState(null);
   const editPilotMap=useCallback(handler=>setPilotPointHandler(()=>handler),[]);
   const [selected,setSelected] = useState(null);
@@ -237,7 +241,7 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
     setPilotPreview(collection?{siteId:previewSiteId,scenarioId:previewScenarioId,collection,focused:Boolean(point),details}:null);
     if(point){
       setOrbit(false);setAgentOpen(false);setWorkflowOpen(false);setDrawer('');
-      const camera=pilotPreviewCamera(collection,{width:window.innerWidth,height:window.innerHeight,
+      const camera=pilotPreviewCamera(collection,{width:window.innerWidth,height:window.innerHeight,comparison:Boolean(details.comparison),
         reducedMotion:window.matchMedia('(prefers-reduced-motion:reduce)').matches});
       if(camera)mapRef.current?.fitBounds(camera.bounds,camera.options);
       else mapRef.current?.flyTo({center:point,zoom,pitch:0,duration:800});
@@ -850,17 +854,19 @@ export function App({account,modelRevision,accountControl,onModelSettings}={}) {
 
   const geometrySourceEvidence=mode=><GeometrySourceEvidence registrations={geometrySourceRegistrations} views={geometrySourceViews} currentRegistrations={data.currentGeometrySourceRegistrations||[]} currentViews={data.currentGeometrySourceViews||{}} error={geometrySourceError} mode={mode} busy={evidenceBusy} onAdopt={adoptGeometrySources} onOpen={()=>changeDrawer('geometry-sources')} onExportJson={()=>exportProject('json')} onShowGroup={showGeometryGroup} onHideMap={()=>{setGeometryReviewGroup('');setGeometrySelectedRef(null);}} onLocate={locateGeometry} onError={message=>notify(message,true)} onOptions={setGeometryReviewOptions} onSelectReference={selectGeometryReference} reviewGroup={geometryReviewGroup} selectedReference={geometrySelectedRef} options={geometryReviewOptions}/>;
 
+  const pilotComparison=pilotPreview?.details?.comparison;
   return <main className={`workspace ${stage}`}>
     <AgentPanel workspace={planningWorkspace} launcher={false} accountId={accountId} modelRevision={modelRevision} navigation={agentNavigation} onModelSettings={onModelSettings} open={agentOpen} onOpenChange={value=>{setAgentOpen(value);if(value){setPlanningWorkspace(false);setDrawer('');setWorkflowOpen(false);}}} context={{site_id:siteScene?.site_id,scenario_id:siteScene?.scenario_id,selection:{layer:selected?.layerKey || '',id:String(selected?.feature?.properties?.grid_id || selected?.feature?.properties?.merged_id || selected?.feature?.id || '')}}} onLocate={point=>{setOrbit(false);mapRef.current?.flyTo({center:point,zoom:16,pitch:35,duration:1000});}} onPreview={showPilotPreview} onMapEdit={editPilotMap}/>
     <PlanningWorkflow key={`${accountId}:${siteScene?.site_id}:${siteScene?.scenario_id}`} open={workflowOpen} view={workflowView} onViewChange={setWorkflowView} accountId={accountId} scene={siteScene} siteReady={preview}
       onClose={()=>setWorkflowOpen(false)} onAction={workflowAction}/>
     {pilotPreview?.focused&&pilotPreview.siteId===siteScene?.site_id&&pilotPreview.scenarioId===siteScene?.scenario_id&&!agentOpen&&!workflowOpen&&
-      <section className="pilot-map-preview" aria-label="地图候选预览" data-search-id={pilotPreview.details?.search_id} data-candidate-id={pilotPreview.details?.candidate_id}><div><small>地图范围预览</small><strong>{pilotPreview.details?.label||'改造范围与约束'}</strong>
+      <section className={`pilot-map-preview${pilotComparison?' pilot-map-comparison':''}`} aria-label={pilotComparison?'候选地图对比':'地图候选预览'} data-search-id={pilotPreview.details?.search_id} data-candidate-id={pilotPreview.details?.candidate_id}>
+        {pilotComparison?<PilotComparisonSummary comparison={pilotComparison}/>:<div><small>地图范围预览</small><strong>{pilotPreview.details?.label||'改造范围与约束'}</strong>
         {pilotPreview.details?.area_m2!=null&&<span>{pilotPreview.details.area_m2}㎡ · 假设费用 {pilotPreview.details.cost_rmb?.toLocaleString('zh-CN')} 元</span>}
-        <p>青绿为选中范围，黄色为登记试算区，粉色为保留区，蓝色为优先区。</p></div>
+        <p>青绿为选中范围，黄色为登记试算区，粉色为保留区，蓝色为优先区。</p></div>}
         {pilotPreview.details?.candidate_id&&<button onClick={()=>{setPlanningWorkspace(true);setAgentNavigation({id:++workflowRequest.current,section:'candidate_chat'});setAgentOpen(true);}}>讨论这个候选</button>}
         <button onClick={()=>{setPlanningWorkspace(true);setAgentNavigation({id:++workflowRequest.current,section:'edit'});setAgentOpen(true);}}>返回候选与评价</button>
-        <button aria-label="结束地图范围预览" onClick={()=>setPilotPreview(null)}><X size={18}/></button>
+        <button aria-label={pilotComparison?'结束候选对比':'结束地图范围预览'} onClick={()=>setPilotPreview(null)}><X size={18}/></button>
       </section>}
     <MapCanvas sceneLayers={siteLayers} regionalNodes={data.nodes} regionalGreenPoints={data.greenPoints} regionalRoads={data.regionalRoads} cityBoundary={data.cityBoundary} cityGreenPoints={data.cityGreenPoints} urbanGreenPoints={data.urbanGreenPoints} cityEffects={data.cityEffects} browseRegion={region} provinceBoundary={data.provinceBoundary} provinceRivers={data.provinceRivers} provincePlaces={data.provincePlaces} studyBoundary={data.studyBoundary} studyReferenceCenter={data.navigationContext?.study_reference_center} residenceCandidates={residenceCandidates} observedLst={observedLstLayers} sourceReviewCollections={sourceReviewCollections} geometryReviewCollections={geometryReviewCollections} onPilotPoint={pilotPointHandler} planningPilotPreview={pilotPreview?.siteId===siteScene?.site_id&&pilotPreview?.scenarioId===siteScene?.scenario_id?pilotPreview?.collection:null} center={center} stage={stage} locationPicking={stage==='region' && region==='成都' && !preview} visible={visible} offline={offline} orbit={orbit} onOrbitPause={()=>setOrbit(false)} onPick={pick} onStudyFocus={goStudy} onSelect={selectMapObject} onReady={map=>{mapRef.current=map;fitCity(map,0);map.on('moveend',()=>{if(!restoringRef.current)setDirty(true);});}} onMapError={error=>notify(error?.message || String(error),true)}/>
     <header className="masthead">

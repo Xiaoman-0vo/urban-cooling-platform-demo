@@ -8,6 +8,7 @@ import {transformSync} from 'esbuild';
 import {createPropertyExpression, latest, validateStyleMin} from '@maplibre/maplibre-gl-style-spec';
 import * as observed from '../src/observed-lst.js';
 import * as population from '../src/population.js';
+import * as pilotComparison from '../src/pilot-candidate-comparison.js';
 import * as pilotPreview from '../src/pilot-preview.js';
 import {GRID_SOURCE, V3_SOURCE, buildObservedLst, parseChecksums, serializeObservedLst} from '../scripts/prepare-observed-lst.mjs';
 
@@ -228,6 +229,7 @@ function mapHarness() {
       };
       if (name === 'react/jsx-runtime') return {jsx:(_tag, props) => { props.ref.current = {}; return props; }};
       if (name === 'maplibre-gl') return {Map:FakeMap, Popup:FakePopup, setWorkerUrl() {}};
+      if (name === './pilot-candidate-comparison.js') return pilotComparison;
       if (name === './pilot-preview.js') return pilotPreview;
       if (name === './observed-lst.js') return observed;
       if (name === './population.js') return population;

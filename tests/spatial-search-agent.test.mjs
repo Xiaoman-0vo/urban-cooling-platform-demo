@@ -178,7 +178,7 @@ test('budget revision with explicit retained minimum returns genuine no-solution
   const result=await runAgentTurn({session,context,text,catalog,client});
   assert.equal(result.pilot_searches.length,2);assert.deepEqual(result.pilot_searches[0],before);
   assert.equal(result.pilot_searches[1].feasible_count,0);
-  assert.match(result.messages.at(-1).content,/至少需要 3000 元，超过预算 2000 元/);
+  assert.match(result.messages.at(-1).content,/至少需要 3,000 元。当前预算 2,000 元，还差 1,000 元/);
   assert.doesNotMatch(result.messages.at(-1).content,/50㎡|15000元/);
   assert.equal(result.tasks.findLast(t=>t.agent_id==='plan_exploration').status,'blocked');
 });

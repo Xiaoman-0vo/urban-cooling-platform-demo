@@ -47,14 +47,23 @@ export default function PilotTemperature({area,configured,scenarios,planningSess
   const priority=currentPilotPriority({pilot_priority_versions:priorityVersions});
   const priorityArgs={expected_priority_version:priority.version,expected_area_sha256:area.sha256};
 
-  function preview(bounds,focus=false,kind='change',details={}) {
+  function showPreview(overlays,focus,details) {
     const features=[{type:'Feature',geometry:area.geometry,properties:{pilot_display:'temperature_area'}}];
     features.push(...protection.areas.map(a=>({type:'Feature',geometry:a.geometry,properties:{pilot_display:'protection_area',label:a.label}})));
     features.push(...priority.areas.map(a=>({type:'Feature',geometry:a.geometry,properties:{pilot_display:'priority_area',label:a.label}})));
-    if(bounds)features.push({type:'Feature',geometry:pilotBoxGeometry(bounds),properties:{search_id:details.search_id,candidate_id:details.candidate_id,pilot_display:kind==='priority'?'priority_area':kind==='protection'?'protection_area':protectionConflicts(bounds,protection.areas).length?'protection_conflict':'temperature_selection'}});
+    features.push(...overlays);
     const center=focus?area.geometry.coordinates[0].slice(0,4).reduce(
       ([x,y],[lng,lat])=>[x+lng/4,y+lat/4],[0,0]):null;
     onPreview({type:'FeatureCollection',features},center,21.1,details);
+  }
+
+  function preview(bounds,focus=false,kind='change',details={}) {
+    const overlays=bounds?[{type:'Feature',geometry:pilotBoxGeometry(bounds),properties:{
+      search_id:details.search_id,candidate_id:details.candidate_id,
+      pilot_display:kind==='priority'?'priority_area':kind==='protection'?'protection_area':
+        protectionConflicts(bounds,protection.areas).length?'protection_conflict':'temperature_selection',
+    }}]:[];
+    showPreview(overlays,focus,details);
   }
 
   useEffect(()=>{if((protection.version>0||priority.version>0)&&!drawing&&!box)preview(current?.bounds_utm);},[protection.version,priority.version,Boolean(box),drawing]);
@@ -114,6 +123,7 @@ export default function PilotTemperature({area,configured,scenarios,planningSess
     <div className="planning-reference"><span>成都示范区</span><span>参考日期 {area.reference_date}</span><span>不透水面 → 树木／灌木覆盖假设</span></div>
     <PilotCandidateSearch session={planningSession} area={area} busy={busy||drawing||Boolean(box)} temperatureConfigured={configured}
       onGenerate={onGenerateCandidates} onAdopt={onAdoptCandidate} onPreview={preview} onDiscuss={onDiscussCandidate} onEvaluate={onEvaluate}
+      onCompare={({features,summary})=>showPreview(features,true,{comparison:summary})}
       onEvaluateCandidates={onEvaluateCandidates} onReport={onReport} onEvidence={onEvidence}/>
     <details className="planning-advanced" open={drawing||Boolean(box)}><summary>空间约束与自主绘制 <small>保留区 {protection.areas.length} · 优先区 {priority.areas.length}</small></summary>
     <section className="agent-protected-areas" aria-label="用户保留范围">

@@ -65,6 +65,23 @@
 .pilot-map-preview div{min-width:0}.pilot-map-preview small,.pilot-map-preview strong,.pilot-map-preview span{display:block}.pilot-map-preview small{font-size:12px;color:#8bbaae;margin-bottom:5px}.pilot-map-preview strong{font-size:16px;margin-bottom:5px}.pilot-map-preview span{font-size:13px}.pilot-map-preview p{font-size:12px;color:#a5c4c2;margin:7px 0 0;line-height:1.6}.pilot-map-preview button{flex-shrink:0;border:1px solid #6aaf9e;border-radius:7px;background:#245d4c;color:#e0fff2;padding:10px;cursor:pointer}.pilot-map-preview button:last-child{padding:7px;background:transparent}
 .candidate-reading-guide{border-left:3px solid #7ecfb6;padding:10px 12px;margin:14px 0;background:#133b3a}.candidate-reading-guide strong,.candidate-temperature strong{font-size:12px;color:#d3efe2}.pilot-temperature .candidate-reading-guide p,.pilot-temperature .agent-search-candidate p,.pilot-temperature .candidate-temperature p{display:block;line-height:1.7;margin:6px 0;font-size:12px;color:#adc5c2}.candidate-temperature{border-top:1px solid #42645f;margin-top:10px;padding-top:9px}.candidate-condition-status{color:#adeac5!important}
 @media(max-width:800px){.pilot-map-preview{left:12px;right:12px;bottom:58px;max-width:none;gap:10px;padding:12px;flex-wrap:wrap}.pilot-map-preview div{flex:1 1 calc(100% - 44px)}.pilot-map-preview button:nth-child(2){order:3;padding:8px 12px}.pilot-map-preview button:last-child{align-self:flex-start}.pilot-map-preview strong{font-size:14px}}
+.pilot-candidate-map-actions{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 0 12px}
+.pilot-candidate-map-actions label{display:flex;align-items:center;gap:8px;font-size:12px}
+.pilot-candidate-map-actions select{font:inherit;padding:6px;border-radius:6px}
+.pilot-map-comparison{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 12px;width:min(520px,calc(100vw - 48px));max-height:min(254px,calc(47dvh - 72px));box-sizing:border-box;overflow:auto}
+.workspace:has(.pilot-map-comparison) .agent-launcher{display:none}
+.pilot-comparison-summary{grid-column:1/-1;grid-row:1}
+.pilot-comparison-summary>strong{padding-right:40px}
+.pilot-map-comparison>button:nth-child(2){grid-row:2;grid-column:1;justify-self:start;padding:7px 10px}
+.pilot-map-comparison>button:last-child{grid-row:1;grid-column:2;justify-self:end;padding:3px 5px;line-height:1}
+.pilot-comparison-legend{display:flex;gap:6px 12px;flex-wrap:wrap;list-style:none;margin:8px 0;padding:0;font-size:11px}
+.pilot-comparison-legend li{display:flex;align-items:center;gap:5px}
+.pilot-comparison-legend i{width:10px;height:10px;border-radius:2px}
+.pilot-comparison-summary table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.pilot-comparison-summary th,.pilot-comparison-summary td{padding:4px;text-align:right;border-bottom:1px solid #a6cebf38;white-space:nowrap}
+.pilot-comparison-summary th:first-child{text-align:left}
+.pilot-comparison-summary td:last-child{font-weight:650}
+@media(max-width:800px){.pilot-map-comparison{width:auto;max-height:min(260px,calc(46dvh - 58px))}.pilot-comparison-summary table{font-size:11px}.pilot-comparison-summary th,.pilot-comparison-summary td{padding:4px 2px}}
 .agent-evidence .agent-trace-data {margin:8px 0 0;padding:5px 0;border:0;background:none}
 .agent-evidence .agent-trace-data>summary {font-size:12px;color:#a3c8c4}
 

@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import {attachPilotPreviewOverlay} from './pilot-preview.js';
 import {LST_FILL_OPACITY, LST_NO_DATA_COLOR, LST_NO_DATA_OPACITY, lstFillColor} from './observed-lst.js';
 import {POPULATION_FILL_OPACITY, gridReadout, populationFillColor} from './population.js';
+import {PILOT_COMPARISON_COLORS} from './pilot-candidate-comparison.js';
 
 // v6 ships a module worker plus its shared module. Serve the official, versioned
 // files from this app: Vite's optimized dependency URL is not a worker asset,
@@ -498,15 +499,19 @@ export function researchDescriptors({ sceneLayers = {}, regionalNodes, regionalG
   }] } : EMPTY, [{ id: 'point', type: 'circle', paint: {
     'circle-radius': 5, 'circle-color': '#8fd7e5', 'circle-stroke-color': '#122631', 'circle-stroke-width': 2,
   } }]);
+  const comparisonKinds=Object.entries(PILOT_COMPARISON_COLORS);
+  const pilotDisplay=['get','pilot_display'];
+  const outsideComparison=['!', ['any',...comparisonKinds.map(([kind])=>['==',pilotDisplay,kind])]];
   const pilotColor=['case',['==',['get','comparison_status'],'outside_declared_limits'],'#ffb457',
+    ...comparisonKinds.flatMap(([kind,color])=>[['==',pilotDisplay,kind],color]),
     ['==',['get','pilot_display'],'protection_area'],'#f197ae',
     ['==',['get','pilot_display'],'protection_conflict'],'#ff7871',
     ['==',['get','pilot_display'],'priority_area'],'#8dbdff',
     ['==',['get','pilot_display'],'temperature_area'],'#edc474',
     ['==',['get','pilot_display'],'temperature_selection'],'#a6fadd','#5de8e3'];
   add('planning_pilot',planningPilotPreview,[fill(pilotColor,0.4),{
-    id:'casing',type:'line',paint:{'line-color':'#06171f','line-width':8,'line-opacity':0.95},
-  },line(pilotColor,4)]);
+    id:'casing',type:'line',filter:outsideComparison,paint:{'line-color':'#06171f','line-width':8,'line-opacity':0.95},
+  },{...line(pilotColor,4),filter:outsideComparison}]);
   items.find(item=>item.key==='planning_pilot').sourceOptions={tolerance:0,maxzoom:22};
   return { items, snapshot };
 }

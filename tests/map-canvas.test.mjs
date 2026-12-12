@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { transformSync } from 'esbuild';
 import { validateStyleMin, createPropertyExpression, featureFilter, latest } from '@maplibre/maplibre-gl-style-spec';
 import { GeoJSONVT } from '@maplibre/geojson-vt';
+import * as pilotComparison from '../src/pilot-candidate-comparison.js';
 import * as pilotPreview from '../src/pilot-preview.js';
 import * as observedLst from '../src/observed-lst.js';
 import * as population from '../src/population.js';
@@ -385,6 +386,7 @@ function harness() {
     fetch: (url, options) => new Promise((resolve, reject) => fetchCalls.push({ url, options, resolve, reject })),
     require: (name) => {
       if (name === 'react') return { useRef, useEffect };
+      if (name === './pilot-candidate-comparison.js') return pilotComparison;
       if (name === './pilot-preview.js') return pilotPreview;
       if (name === './observed-lst.js') return observedLst;
       if (name === './population.js') return population;
