@@ -92,7 +92,7 @@
 .agent-search-candidate>header{display:flex;gap:9px;align-items:center}
 .candidate-number{font-size:23px;font-weight:300;letter-spacing:-1px;color:#8fa895}
 .planning-workbench .candidate-number{color:#59705f}
-.planning-workbench .agent-search-candidate h6{font-size:14px;color:#3a5e43;margin:0 0 4px}
+.planning-workbench .agent-search-candidate h5{font-size:14px;color:#3a5e43;margin:0 0 4px}
 .agent-search-candidate header div>span{font-size:12px;color:#909f90}
 .planning-workbench .agent-search-candidate header div>span{color:#606e60}
 .planning-workbench .agent-search-candidate dl{display:grid;grid-template-columns:1fr 1fr;margin:16px 0 8px;gap:8px}
