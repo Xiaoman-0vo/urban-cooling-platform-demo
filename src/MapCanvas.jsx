@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {attachPilotPreviewOverlay} from './pilot-preview.js';
-import {LST_FILL_OPACITY, LST_NO_DATA_COLOR, LST_NO_DATA_OPACITY, lstFillColor, lstReadout} from './observed-lst.js';
+import {LST_FILL_OPACITY, LST_NO_DATA_COLOR, LST_NO_DATA_OPACITY, lstFillColor} from './observed-lst.js';
+import {POPULATION_FILL_OPACITY, gridReadout, populationFillColor} from './population.js';
 
 // v6 ships a module worker plus its shared module. Serve the official, versioned
 // files from this app: Vite's optimized dependency URL is not a worker asset,
@@ -153,6 +154,9 @@ export function roadSnapshot(data, requested) {
 
 /** Build categorical input layers only; no generated trees, contours or heat output. */
 export const GEOMETRY_SVF_STOPS = Object.freeze([[0, '#440154'], [0.25, '#3b528b'], [0.5, '#21918c'], [0.75, '#5ec962'], [1, '#fde725']]);
+// Thematic grid layers of the region map: temperature or residents, one at a time.
+const GRID_THEME_KEYS = ['observed_lst_gaps', 'observed_lst', 'population', 'observed_lst_matches'];
+
 export function researchDescriptors({ sceneLayers = {}, regionalNodes, regionalGreenPoints, regionalRoads, cityGreenPoints, urbanGreenPoints, cityBoundary, cityEffects, browseRegion = '成都', provinceBoundary, provinceRivers, provincePlaces, studyBoundary, studyReferenceCenter, residenceCandidates, sourceReviewCollections = {}, geometryReviewCollections = {}, planningPilotPreview,
   observedLst = {}, center, stage = 'region', visible = {} }) {
   const items = [];
@@ -236,14 +240,23 @@ export function researchDescriptors({ sceneLayers = {}, regionalNodes, regionalG
     'line-color': '#07111a', 'line-width': 0.6,
     'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 15, 0.55],
   } }], 'observedLst');
+  // Modelled residents on the same cells: a second theme, never drawn together
+  // with temperature and never merged with it.
+  const populationDisplay = { population: { source: 'WorldPop R2025A 2022', modelledEstimate: true, residential: true } };
+  add('population', observedLst.population, [{ id: 'fill', type: 'fill', metadata: populationDisplay, paint: {
+    'fill-color': populationFillColor(), 'fill-opacity': POPULATION_FILL_OPACITY,
+  } }, { id: 'grid', type: 'line', minzoom: 13, metadata: populationDisplay, paint: {
+    'line-color': '#07111a', 'line-width': 0.6,
+    'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 15, 0.55],
+  } }], 'observedLst');
   // Screening results: a dark casing and a light line read on every ramp colour.
   add('observed_lst_matches', observedLst.matches, [{ id: 'casing', type: 'line', paint: {
     'line-color': '#06171f', 'line-width': 3.2, 'line-opacity': 0.9,
   } }, line('#f4fbff', 1.3)], 'observedLst');
-  if (stage !== 'region') {
-    for (const item of items.filter(item => item.key.startsWith('observed_lst'))) {
-      for (const layer of item.layers) layer.layout.visibility = 'none';
-    }
+  const populationTheme = observedLst.theme === 'population';
+  for (const item of items.filter(item => GRID_THEME_KEYS.includes(item.key))) {
+    const otherTheme = populationTheme ? item.key === 'observed_lst' || item.key === 'observed_lst_gaps' : item.key === 'population';
+    if (stage !== 'region' || otherTheme) for (const layer of item.layers) layer.layout.visibility = 'none';
   }
   // A controlled copy of historical source lines is a regional reference only.
   // Keep it separate from site roads and out of the object-picking priority.
@@ -706,8 +719,8 @@ export default function MapCanvas(props) {
       }
       return feature.toJSON?.() ?? feature;
     };
-    // A temperature cell stands for its grid when the grid outlines are hidden.
-    const gridAt = (point) => query(point, ['regional'])[0] ?? query(point, ['observed_lst'])[0];
+    // A thematic cell stands for its grid when the grid outlines are hidden.
+    const gridAt = (point) => query(point, ['regional'])[0] ?? query(point, ['observed_lst', 'population'])[0];
     const clicked = (event) => {
       if (!styleReady.current) return;
       if (current.current.onPilotPoint) {
@@ -757,8 +770,8 @@ export default function MapCanvas(props) {
         current.current.onPick?.([event.lngLat.lng, event.lngLat.lat], grid ? original(grid) : null);
       }
     };
-    // Hover readout for observed temperature cells. The same values are listed in
-    // the temperature drawer and the downloadable file, so hover never gates them.
+    // Hover readout for the shown thematic cells. The same values are listed in
+    // the drawer and the downloadable files, so hover never gates them.
     let readout = null;
     let readoutBody = null;
     let readoutKey = '';
@@ -767,19 +780,20 @@ export default function MapCanvas(props) {
       const objects = query(event.point, PICK_PRIORITY).length;
       map.getCanvas().style.cursor = current.current.onPilotPoint ? 'crosshair' :
         objects ? 'pointer' : current.current.locationPicking ? 'crosshair' : '';
+      const theme = current.current.observedLst?.theme === 'population' ? 'population' : 'lst';
       const cell = !objects && !current.current.onPilotPoint && current.current.stage === 'region'
-        ? query(event.point, ['observed_lst'])[0] : null;
+        ? query(event.point, [theme === 'population' ? 'population' : 'observed_lst'])[0] : null;
       if (!cell) { hideReadout(); return; }
       readout ??= new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: 'lst-readout', offset: 14, maxWidth: '260px' });
       readoutBody ??= document.createElement('div');
       const picking = Boolean(current.current.locationPicking);
-      const key = `${cell.properties?.grid_id}|${picking}`;
+      // Resident estimates load separately; their arrival refreshes an open readout.
+      const key = `${cell.properties?.grid_id}|${theme}|${picking}|${cell.properties?.population ?? ''}`;
       if (key !== readoutKey) {
         readoutKey = key;
-        const text = lstReadout(cell.properties, current.current.observedLst?.scene);
+        const lines = gridReadout(cell.properties, current.current.observedLst?.scene, theme);
         // Grid IDs and labels are data: set them as text, never as HTML.
-        readoutBody.replaceChildren(...[['strong', text.value], ['span', text.label], ['span', text.grid], ['span', text.cover],
-          ...(picking ? [['small', '点击预览此网格']] : [])].map(([tag, value]) => {
+        readoutBody.replaceChildren(...[...lines, ...(picking ? [['small', '点击预览此网格']] : [])].map(([tag, value]) => {
           const node = document.createElement(tag); node.textContent = value; return node;
         }));
         readout.setDOMContent(readoutBody);
@@ -918,6 +932,6 @@ export default function MapCanvas(props) {
   }, [props.orbit, pivot?.[0], pivot?.[1]]);
 
   return <div ref={containerRef} className="map-canvas" role="region"
-    aria-label="成都全域地图：研究区地表温度、植被光效与研究场地；仅高亮研究区可定位场地"
+    aria-label="成都全域地图：研究区地表温度或居住人口估算、植被光效与研究场地；仅高亮研究区可定位场地"
     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', background: '#07111a' }} />;
 }

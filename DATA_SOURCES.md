@@ -141,3 +141,7 @@ scene.layers中的15层包含core、context、macro_context300、建筑、植被
 ## 研究区地表温度观测（派生文件，2026-12-11）
 
 [public/data/observed_lst_v3_20220928.json](public/data/observed_lst_v3_20220928.json) 是新增派生文件，版本 `observed-lst-v3-20220928-v1`，不属于上述 24 项原件或原场景显示文件。它逐行复制 V3 运行包（提交 `658da54`）中 2022-09-28 Landsat 9 一景的 5,059 个网格观测值与 UBGG 覆盖比例，没有模型输出、插值或补值。源文件哈希、缺测分类与重新生成方法见 [OBSERVED_LST_DATA_SOURCES.md](public/data/OBSERVED_LST_DATA_SOURCES.md)。
+
+## 研究区居住人口估算（派生文件，2026-12-12）
+
+[public/data/population_worldpop_2022_100m.json](public/data/population_worldpop_2022_100m.json) 是新增派生文件，版本 `population-worldpop-r2025a-2022-v1`，不属于上述 24 项原件或原场景显示文件。它把 WorldPop R2025A v1 的 2022 年中国受约束人口估算（3 角秒，CC BY 4.0，DOI 10.5258/SOTON/WP00839）按重叠面积分到研究区 5,871 个完整网格。这是模型估算的常住人口，不是实测或白天人流，也没有接入智能体的公平分析。原始栅格哈希、做法、自检与重新生成方法见 [POPULATION_DATA_SOURCES.md](public/data/POPULATION_DATA_SOURCES.md)。
