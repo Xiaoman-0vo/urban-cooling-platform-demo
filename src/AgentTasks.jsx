@@ -29,7 +29,7 @@ export default function AgentTasks({session,agents,onEvidence}) {
   const [visibleCount,setVisibleCount]=useState(8);
   const tasks=session?.tasks || [];
   const roots=tasks.filter(task=>!task.parent_task_id).reverse();
-  return <div className="agent-task-list" aria-label="多 Agent 协作任务">
+  return <section className="agent-task-list" aria-label="多 Agent 协作任务">
     {!roots.length&&<div className="agent-empty">发出请求后，可以在这里查看执行步骤和依据。</div>}
     {roots.slice(0,visibleCount).map(root=>{
       const children=tasks.filter(task=>task.parent_task_id===root.id);
@@ -74,5 +74,5 @@ export default function AgentTasks({session,agents,onEvidence}) {
         <strong>{role.name}</strong><p>{role.purpose}</p>
       </div>)}</div>
     </details>
-  </div>;
+  </section>;
 }

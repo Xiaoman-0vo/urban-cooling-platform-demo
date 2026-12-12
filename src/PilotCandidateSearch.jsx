@@ -45,7 +45,7 @@ export default function PilotCandidateSearch({session,area,busy,temperatureConfi
           current.change.policy?.action_type===(policyAction||session.candidate_policy_actions?.actions[c.id]||'ground_greening');
         const quality=candidateQuality(c,batch,session,area);
         return <article className="agent-search-candidate" key={c.id} data-adopted={adopted}>
-          <header><span className="candidate-number">0{index+1}</span><div><h6>{c.strategies.map(s=>SEARCH_STRATEGIES[s]).join(' / ')}</h6><span>{adopted?'已保存为当前方案':'空间与费用候选'}</span></div></header>
+          <header><span className="candidate-number">0{index+1}</span><div><h5>{c.strategies.map(s=>SEARCH_STRATEGIES[s]).join(' / ')}</h5><span>{adopted?'已保存为当前方案':'空间与费用候选'}</span></div></header>
           <dl><div><dt>改造面积</dt><dd>{fmt.format(c.area_m2)}<small>㎡</small></dd></div><div><dt>假设建设费</dt><dd>{fmt.format(c.cost_rmb)}<small>元</small></dd></div></dl>
           <p>预算余量 {fmt.format(quality.remainingBudget)} 元 · {quality.prioritySet?`优先覆盖 ${fmt.format(c.priority_overlap_m2)}㎡`:'未设优先区'}</p>
           <details><summary>条件检查与适用范围</summary><p>{quality.status} · 占登记区 {fmt.format(quality.registeredAreaShare)}%，约占所在 100 米网格（1 公顷）的 {fmt.format(c.area_m2/100)}%，温度评价只看到这一覆盖比例的变化。{quality.protectionSet?'避开已登记保留区。':'尚未登记保留区，现场保护条件待核查。'}</p><p>{quality.temperatureSummary}</p></details>
